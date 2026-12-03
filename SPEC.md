@@ -51,6 +51,7 @@ Daily questions are in `server/tasks.js`: 40 small, random, friendship-flavored 
 - **Moving in requires a message** to the owner (≤ 1000 characters, `RULES.messageMaxLength`). On a card, a message taller than `--note-max` scrolls inside the card, with a fade and a “Scroll for more” hint until the end. The **signature** is optional: a drawing pad (finger, mouse or pen) that saves a transparent PNG.
 - Residents can **edit** their message and signature any time (their card in the yearbook, or **Me → Edit my message**). An edited message shows “· edited” next to its time (`edited_at`, set only when an existing message changes) and keeps its place: cards are in move-in order. Residents who moved in before the guestbook existed get a “Sign the guestbook” prompt each visit (with “Later”) and a “!” on the dock button until they sign.
 - The owner does not sign their own guestbook, but can **heart** and **reply to** each message (one line, ≤ 140 characters) right on the card: a heart sticker appears in the corner and the reply shows as a dashed note labelled “Reply from {owner}”. Tap again to un-heart; saving an empty reply removes it. The resident sees both on their card, and their next **welcome-back** screen says “The owner hearted your guestbook message” / “The owner replied: …”.
+- **Comments:** everyone on the island (owner and residents) can comment under any written message, as often as they like (≤ 300 characters, `RULES.commentMaxLength`). Each comment shows the author’s head, name (an “Owner” tag for the owner), time and text; a long thread scrolls inside the card (`--comments-max`). Authors can delete their own comments; the owner can delete any. Residents’ new comments count toward the owner’s “new” guestbook badge. Comments go away when their author or the card’s resident moves out. Not printed in the PDF yearbook.
 
 ## Printable yearbook (PDF)
 
@@ -142,6 +143,8 @@ JSON in and out. Calls that need an identity send `Authorization: Bearer <token>
 | POST | `/api/islands/:id/guestbook` | resident | `{ message, signature? }` | `{ ok }`; empty message / bad signature `400` |
 | POST | `/api/islands/:id/guestbook/seen` | owner | – | clears the owner’s “new messages” count |
 | POST | `/api/islands/:id/guestbook/:rid/heart` | owner | `{ on }` | `{ ok }` |
+| POST | `/api/islands/:id/guestbook/:rid/comments` | owner/resident | `{ body }` | `201 { id }`; blank `400`, card without a message `400`, not a friend on this island `404` |
+| DELETE | `/api/islands/:id/guestbook/comments/:cid` | author, or owner | – | `{ ok }`; someone else’s `403`, missing `404` |
 | POST | `/api/islands/:id/guestbook/:rid/reply` | owner | `{ reply }` (empty removes) | `{ ok }` |
 | POST | `/api/islands/:id/avatar` | resident / owner (own avatar) | `{ avatar }` | `{ ok }` |
 | POST | `/api/islands/:id/owner-resident` | owner | `{ nickname, birthday, avatar }` | `201 { resident }` |

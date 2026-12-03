@@ -8,7 +8,7 @@ let srv;
 before(async () => { srv = await startServer(); });
 after(async () => { await srv.stop(); srv.cleanup(); });
 
-test('residents, tokens and renaming are isolated between islands', async () => {
+test('residents, tokens, renaming and comments are isolated between islands', async () => {
   const A = await islandWithInvite(srv.api, 'Island A');
   const B = await islandWithInvite(srv.api, 'Island B');
   const joinA = await srv.api('POST', `/api/invites/${A.code}/accept`, { body: joinBody({ nickname: 'Ann' }) });
@@ -55,6 +55,34 @@ test('residents, tokens and renaming are isolated between islands', async () => 
   assert.equal(benView.data.island.name, 'Island Bee', "B's resident sees the new name");
   const aView = await srv.api('GET', `/api/islands/${A.id}`, { token: A.owner });
   assert.equal(aView.data.island.name, 'Island A', 'A is unchanged');
+
+  // Comments: anyone on B can comment under Ben's message; nobody from A can.
+  const comment = (token, rid, body) => srv.api('POST', `/api/islands/${B.id}/guestbook/${rid}/comments`, { token, body: { body } });
+  assert.equal((await comment(annToken, benId, 'hi from A')).status, 403);
+  assert.equal((await comment(A.owner, benId, 'hi from A')).status, 403);
+  const inv2 = await srv.api('POST', `/api/islands/${B.id}/invites`, { token: B.owner });
+  const cy = await srv.api('POST', `/api/invites/${inv2.data.invite.code}/accept`, { body: joinBody({ nickname: 'Cy' }) });
+  const cyToken = cy.data.residentToken;
+  const benToken = joinB.data.residentToken;
+  assert.equal((await comment(cyToken, benId, '   ')).status, 400, 'blank comment refused');
+  assert.equal((await comment(cyToken, 'nobody', 'hello')).status, 404);
+  const cyC = await comment(cyToken, benId, 'Miss you already!');
+  assert.equal(cyC.status, 201);
+  const benC = await comment(benToken, benId, 'Thanks Cy');
+  const ownC = await comment(B.owner, benId, 'Love this');
+  assert.equal(benC.status, 201); assert.equal(ownC.status, 201);
+  const del = (token, cid) => srv.api('DELETE', `/api/islands/${B.id}/guestbook/comments/${cid}`, { token });
+  assert.equal((await del(benToken, cyC.data.id)).status, 403, "Ben cannot delete Cy's comment");
+  assert.equal((await del(A.owner, cyC.data.id)).status, 403, "A's owner cannot delete on B");
+  const asBen = await srv.api('GET', `/api/islands/${B.id}/guestbook`, { token: benToken });
+  const thread = asBen.data.entries.find((e) => e.id === benId).comments;
+  assert.deepEqual(thread.map((c) => [c.body, c.canDelete, c.author.owner]),
+    [['Miss you already!', false, false], ['Thanks Cy', true, false], ['Love this', false, true]]);
+  assert.ok((await srv.api('GET', `/api/islands/${B.id}`, { token: B.owner })).data.guestbookNew >= 2, "residents' comments count as new for the owner");
+  assert.equal((await del(cyToken, cyC.data.id)).status, 200, 'author deletes own comment');
+  assert.equal((await del(B.owner, benC.data.id)).status, 200, 'owner can delete any comment');
+  const left = (await srv.api('GET', `/api/islands/${B.id}/guestbook`, { token: B.owner })).data.entries.find((e) => e.id === benId).comments;
+  assert.deepEqual(left.map((c) => c.body), ['Love this']);
 
   // Ben is untouched on B; A's invite code does not work as B's.
   const after = await srv.api('GET', `/api/islands/${B.id}`, { token: B.owner });

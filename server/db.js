@@ -9,7 +9,7 @@ import {
 } from './rules.js';
 import { normalizeAvatar } from '../public/js/avatar-options.js';
 
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
 // The v2 schema. New databases start here and then run every migration below,
 // so there is exactly one path to the current schema.
@@ -160,6 +160,19 @@ const MIGRATIONS = {
     UPDATE islands SET owner_energy = ${RULES.energyMax}, owner_energy_at = datetime('now', 'subsec'),
                        coins = MAX(coins, ${RULES.coinsStart});
   `,
+  // v11: anyone on the island can comment under a guestbook message.
+  // author_id NULL = the owner. Comments go when the card's resident or the author moves out.
+  11: `
+    CREATE TABLE guestbook_comments (
+      id         TEXT PRIMARY KEY,
+      island_id  TEXT NOT NULL REFERENCES islands(id) ON DELETE CASCADE,
+      entry_id   TEXT NOT NULL REFERENCES residents(id) ON DELETE CASCADE,
+      author_id  TEXT REFERENCES residents(id) ON DELETE CASCADE,
+      body       TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', 'subsec'))
+    );
+    CREATE INDEX idx_comments_island ON guestbook_comments(island_id, created_at);
+  `,
 };
 
 function migrate(db) {
@@ -224,10 +237,21 @@ export function openDb(path) {
     setHeart: db.prepare(`UPDATE residents SET owner_heart = ?, owner_heart_at = CASE WHEN ? = 1 THEN datetime('now', 'subsec') ELSE NULL END
       WHERE id = ? AND island_id = ? AND is_owner = 0`),
     ownerResponse: db.prepare('SELECT owner_reply, owner_reply_at, owner_heart, owner_heart_at, last_seen_at, created_at FROM residents WHERE id = ?'),
+    // New for the owner: messages written/edited and residents' comments since the owner last looked.
     guestbookNew: db.prepare(`
-      SELECT COUNT(*) AS n FROM residents r JOIN islands i ON i.id = r.island_id
-      WHERE r.island_id = ? AND r.signed_at IS NOT NULL
-        AND (i.guestbook_seen_at IS NULL OR r.signed_at > i.guestbook_seen_at)`),
+      SELECT (SELECT COUNT(*) FROM residents r WHERE r.island_id = i.id AND r.signed_at IS NOT NULL
+                AND (i.guestbook_seen_at IS NULL OR r.signed_at > i.guestbook_seen_at))
+           + (SELECT COUNT(*) FROM guestbook_comments c WHERE c.island_id = i.id AND c.author_id IS NOT NULL
+                AND (i.guestbook_seen_at IS NULL OR c.created_at > i.guestbook_seen_at)) AS n
+      FROM islands i WHERE i.id = ?`),
+    listComments: db.prepare(`
+      SELECT c.id, c.entry_id, c.author_id, c.body, c.created_at, a.nickname, a.avatar
+      FROM guestbook_comments c LEFT JOIN residents a ON a.id = c.author_id
+      WHERE c.island_id = ? ORDER BY c.created_at`),
+    addComment: db.prepare('INSERT INTO guestbook_comments (id, island_id, entry_id, author_id, body) VALUES (?, ?, ?, ?, ?)'),
+    getComment: db.prepare('SELECT * FROM guestbook_comments WHERE id = ?'),
+    deleteComment: db.prepare('DELETE FROM guestbook_comments WHERE id = ?'),
+    entryMessage: db.prepare('SELECT message FROM residents WHERE id = ?'),
     markGuestbookSeen: db.prepare("UPDATE islands SET guestbook_seen_at = datetime('now', 'subsec') WHERE id = ?"),
     markSeen: db.prepare("UPDATE residents SET last_seen_at = datetime('now') WHERE id = ?"),
 
@@ -401,7 +425,15 @@ export function openDb(path) {
         newHeart: !!(r.owner_heart && r.owner_heart_at && r.owner_heart_at >= since),
       };
     },
-    guestbookNew: (islandId) => q.guestbookNew.get(islandId).n,
+    guestbookNew: (islandId) => q.guestbookNew.get(islandId)?.n ?? 0,
+    comments: (islandId) => q.listComments.all(islandId).map((c) => ({
+      id: c.id, entry_id: c.entry_id, author_id: c.author_id, body: c.body, created_at: c.created_at,
+      nickname: c.nickname, avatar: c.avatar ? normalizeAvatar(JSON.parse(c.avatar)) : null,
+    })),
+    addComment: (id, islandId, entryId, authorId, body) => q.addComment.run(id, islandId, entryId, authorId, body),
+    getComment: (id) => q.getComment.get(id),
+    deleteComment: (id) => q.deleteComment.run(id),
+    entryMessage: (residentId) => q.entryMessage.get(residentId)?.message ?? null,
     markGuestbookSeen: (islandId) => q.markGuestbookSeen.run(islandId),
 
     // ----- Invites -----

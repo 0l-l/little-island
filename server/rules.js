@@ -38,6 +38,7 @@ export const RULES = {
   // Guestbook
   messageMaxLength: 1000,     // message to the owner (long ones scroll inside their card)
   replyMaxLength: 140,        // owner's reply to a message
+  commentMaxLength: 300,      // anyone's comment under a guestbook message
   signatureMaxChars: 150000,  // drawn signature as a PNG data URL (~110 KB)
 
   // Birthdays: reminders start this many days before

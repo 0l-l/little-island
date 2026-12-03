@@ -98,6 +98,7 @@
   --wave-ms: 900ms;        /* wave animation length */
   --cheer-ms: 700ms;       /* little hop when mood goes up */
   --note-max: 16rem;       /* guestbook card: taller messages scroll inside the card */
+  --comments-max: 14rem;   /* guestbook card: a long comment thread scrolls too */
   --sleep-ms: 9000ms;      /* how long a resident naps at night */
   --heart-ms: 1400ms;      /* heart floating up after care */
   --panel-ms: 240ms;       /* panel slide */
@@ -756,6 +757,30 @@ input[type="date"]:focus { outline: 3px solid var(--body-butter); outline-offset
 .yb-reply-form { display: grid; gap: 8px; width: 100%; }
 .yb-reply-form textarea { padding: 8px 10px; }
 .heart-btn .icon { width: 18px; height: 18px; }
+
+/* Comments under a message (anyone on the island) */
+.yb-comments { border-top: 1.5px dashed var(--ink-soft); padding-top: 10px; display: grid; gap: 8px; }
+.yb-comments-title { margin: 0; font: 1rem var(--font-display); color: var(--ink-soft); }
+.yb-comment-list {
+  list-style: none; margin: 0; padding: 0 4px 0 0; display: grid; gap: 10px;
+  max-height: var(--comments-max); overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--ink-soft) transparent;
+}
+.yb-comment-list.more-above {
+  -webkit-mask-image: linear-gradient(transparent, #000 2.2rem);
+          mask-image: linear-gradient(transparent, #000 2.2rem);
+}
+.yb-comment { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: start; }
+.yb-comment-pic { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; border: 1.5px solid var(--ink); background: var(--paper); }
+.yb-comment-pic svg { width: 100%; height: 100%; display: block; }
+.yb-comment-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 0.9rem; }
+.yb-owner-tag { font-size: 0.75rem; padding: 0 6px; border: 1px solid var(--ink); border-radius: 8px; background: var(--body-butter); }
+.yb-comment-text { margin: 2px 0 0; font: 1.02rem/1.45 var(--font-display); white-space: pre-wrap; overflow-wrap: anywhere; }
+.yb-comment-del { font-size: 0.8rem; padding: 2px 8px; min-height: 0; }
+.yb-comment-form { display: flex; gap: 8px; }
+.yb-comment-form input { flex: 1; min-width: 0; padding: 8px 10px; }
+.yb-comment-form .chip { flex: none; }
+.yb-comment-err { margin: 0; min-height: 0; }
 .heart-btn.on { background: var(--body-rose); }
 
 .sheet.sign { width: min(560px, 100%); text-align: left; }

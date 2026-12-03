@@ -171,6 +171,7 @@ const CATALOG = {
     letterMaxLength: RULES.letterMaxLength, taskMaxLength: RULES.taskMaxLength,
     noticeMaxLength: RULES.noticeMaxLength, birthdayRemindDays: RULES.birthdayRemindDays,
     messageMaxLength: RULES.messageMaxLength, replyMaxLength: RULES.replyMaxLength,
+    commentMaxLength: RULES.commentMaxLength,
   },
 };
 
@@ -301,9 +302,27 @@ const routes = [
   // Guestbook: everyone on the island can read it.
   ['GET', /^\/api\/islands\/([\w-]+)\/guestbook$/, (req, res, id) => {
     const island = loadIsland(id);
-    requireMember(req, island);
+    const who = requireMember(req, island);
     const owner = db.listResidents(island.id).find((r) => r.is_owner);
-    const entries = db.guestbook(island.id).map((e) => ({ ...e, signed_at: iso(e.signed_at), edited_at: iso(e.edited_at), reply_at: iso(e.reply_at) }));
+    // Comments, grouped under the card they belong to. The owner's comments use the
+    // owner's own resident (if they made one) for name and picture.
+    const byEntry = new Map();
+    for (const c of db.comments(island.id)) {
+      const isOwner = c.author_id === null || c.author_id === owner?.id;
+      const out = {
+        id: c.id, body: c.body, at: iso(c.created_at),
+        author: isOwner
+          ? { nickname: owner?.nickname || null, avatar: owner?.avatar || null, owner: true }
+          : { nickname: c.nickname, avatar: c.avatar, owner: false },
+        canDelete: who.role === 'owner' || (who.role === 'resident' && c.author_id === who.residentId),
+      };
+      if (!byEntry.has(c.entry_id)) byEntry.set(c.entry_id, []);
+      byEntry.get(c.entry_id).push(out);
+    }
+    const entries = db.guestbook(island.id).map((e) => ({
+      ...e, signed_at: iso(e.signed_at), edited_at: iso(e.edited_at), reply_at: iso(e.reply_at),
+      comments: byEntry.get(e.id) || [],
+    }));
     sendJson(res, 200, { entries, island: publicIsland(island), owner: owner ? { nickname: owner.nickname, avatar: owner.avatar } : null });
   }],
   // A resident writes (or rewrites) their message to the owner.
@@ -312,6 +331,29 @@ const routes = [
     const rid = requireResident(req, island);
     const body = await readJson(req, BIG_BODY);
     db.setGuestbook(rid, cleanMessage(body.message), cleanSignature(body.signature));
+    sendJson(res, 200, { ok: true });
+  }],
+  // Anyone on the island comments under a friend's message.
+  ['POST', /^\/api\/islands\/([\w-]+)\/guestbook\/([\w-]+)\/comments$/, async (req, res, id, rid) => {
+    const island = loadIsland(id);
+    const who = requireMember(req, island);
+    islandFriend(island, rid);                                   // 404 unless a friend on this island
+    if (!db.entryMessage(rid)) throw new HttpError(400, 'commentNoMessage');
+    const body = cleanLong((await readJson(req)).body, RULES.commentMaxLength);
+    if (!body) throw new HttpError(400, 'commentRequired');
+    const cid = newId(8);
+    db.addComment(cid, island.id, rid, who.role === 'owner' ? null : who.residentId, body);
+    sendJson(res, 201, { id: cid });
+  }],
+  // The author deletes their comment; the owner can delete any comment on the island.
+  ['DELETE', /^\/api\/islands\/([\w-]+)\/guestbook\/comments\/([\w-]+)$/, (req, res, id, cid) => {
+    const island = loadIsland(id);
+    const who = requireMember(req, island);
+    const c = db.getComment(cid);
+    if (!c || c.island_id !== island.id) throw new HttpError(404, 'noComment');
+    const mine = who.role === 'owner' ? c.author_id === null : c.author_id === who.residentId;
+    if (who.role !== 'owner' && !mine) throw new HttpError(403, 'notYourComment');
+    db.deleteComment(cid);
     sendJson(res, 200, { ok: true });
   }],
   // Owner replies to a message (empty reply removes it) or hearts it.

@@ -6,7 +6,7 @@
 import { api } from './session.js';
 import { avatarSvg } from './avatar.js';
 import { t, fmtTime } from './i18n.js';
-import { $, el, HEART_SVG } from './ui.js';
+import { $, el, HEART_SVG, confirmButton } from './ui.js';
 import { icon } from './sketch.js';
 import { placeAt } from './stage.js';
 import { mountSignaturePad } from './signature.js';
@@ -88,6 +88,14 @@ export function closeYearbook() {
 let entriesCache = [];
 let ownerInfo = null;
 let replyingTo = null; // resident id whose reply box is open (owner)
+// Re-render without losing the reader's place in the yearbook.
+async function refreshYearbook() {
+  const box = $('yearbook');
+  const top = box.scrollTop;
+  await renderYearbook();
+  box.scrollTop = top;
+}
+
 async function renderYearbook() {
   const { entries, owner } = await api(`/api/islands/${ctx.islandId}/guestbook`, { islandId: ctx.islandId });
   entriesCache = entries;
@@ -137,6 +145,7 @@ async function renderYearbook() {
     }
     if (e.reply) card.append(replyNote(e));
     if (ctx.state.role === 'owner' && e.message) card.append(ownerControls(e));
+    if (e.message) card.append(commentsBlock(e));
 
     if (mine) {
       const edit = el('button', 'chip', e.message ? t('gb.edit') : t('gb.signNow'));
@@ -170,6 +179,69 @@ function messageBox(text) {
 
 export function signedLine(e) {
   return e.edited_at ? `${fmtTime(e.signed_at)} · ${t('gb.edited')}` : fmtTime(e.signed_at);
+}
+
+// ---------- Comments: anyone on the island, under any friend's message ----------
+function commentsBlock(e) {
+  const sec = el('section', 'yb-comments');
+  const list = e.comments || [];
+  sec.append(el('h4', 'yb-comments-title', list.length ? t('gb.commentsN', { n: list.length }) : t('gb.comments')));
+  if (list.length) {
+    const ul = el('ul', 'yb-comment-list');
+    for (const c of list) {
+      const li = el('li', `yb-comment${c.author.owner ? ' by-owner' : ''}`);
+      const pic = el('div', 'yb-comment-pic');
+      pic.innerHTML = c.author.avatar ? avatarSvg(c.author.avatar, null, { view: 'head' }) : icon('user');
+      const body = el('div', 'yb-comment-body');
+      const who = el('div', 'yb-comment-who');
+      who.append(el('strong', '', c.author.nickname || t('role.owner')));
+      if (c.author.owner && c.author.nickname) who.append(el('span', 'yb-owner-tag', t('role.owner')));
+      who.append(el('span', 'muted small', fmtTime(c.at)));
+      body.append(who, el('p', 'yb-comment-text', c.body));
+      li.append(pic, body);
+      if (c.canDelete) {
+        const del = confirmButton(t('gb.commentDelete'), t('gb.commentDeleteSure'), async () => {
+          await api(`/api/islands/${ctx.islandId}/guestbook/comments/${c.id}`, { method: 'DELETE', islandId: ctx.islandId });
+          await refreshYearbook();
+        });
+        del.classList.add('yb-comment-del');
+        li.append(del);
+      }
+      ul.append(li);
+    }
+    sec.append(ul);
+    // Keep the newest comment in view; fade the top while older ones are hidden above.
+    const fade = () => ul.classList.toggle('more-above', ul.scrollTop > 2);
+    ul.addEventListener('scroll', fade, { passive: true });
+    requestAnimationFrame(() => { ul.scrollTop = ul.scrollHeight; fade(); });
+  }
+
+  const form = el('form', 'yb-comment-form');
+  const input = el('input');
+  input.type = 'text';
+  input.maxLength = ctx.state.rules.commentMaxLength;
+  input.placeholder = t('gb.commentPlaceholder');
+  input.setAttribute('aria-label', t('gb.commentPlaceholder', { name: e.nickname }));
+  const send = el('button', 'chip primary', t('gb.commentSend'));
+  send.type = 'submit';
+  const err = el('p', 'error small yb-comment-err');
+  err.setAttribute('role', 'status');
+  form.append(input, send);
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!input.value.trim()) { input.focus(); return; }
+    send.disabled = true;
+    err.textContent = '';
+    try {
+      await api(`/api/islands/${ctx.islandId}/guestbook/${e.id}/comments`, { method: 'POST', body: { body: input.value }, islandId: ctx.islandId });
+      await refreshYearbook();
+    } catch (x) {
+      err.textContent = x.message;
+      send.disabled = false;
+    }
+  });
+  sec.append(form, err);
+  return sec;
 }
 
 function replyNote(e) {
