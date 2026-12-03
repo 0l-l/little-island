@@ -648,6 +648,19 @@ body.editing-buildings .resident { opacity: 0.55; pointer-events: none; }
 }
 .bday-tag.near { background: var(--body-butter); }
 .bday-edit { margin-top: 20px; }
+.rename-form label { display: block; font-weight: 700; margin-bottom: 8px; }
+.rename-form input { width: 100%; }
+.rename-form .muted { margin: 10px 0 4px; }
+/* Pencil next to the island name (owner only): a quiet button that stays a full finger target */
+.hud-rename {
+  width: 36px; height: 36px; margin: -4px -8px -4px 0;
+  border: none; box-shadow: none; background: transparent;
+  position: relative;
+}
+.hud-rename::after { content: ''; position: absolute; inset: -4px; }   /* 44px tap area */
+.hud-rename[hidden] { display: none; }
+.hud-rename svg { width: 20px; height: 20px; }
+.hud-rename:hover, .hud-rename:focus-visible { background-color: var(--body-butter); }
 .bday-edit .form-foot .btn { margin-top: 0; }
 input[type="date"] {
   font: inherit; padding: 9px 12px; color: var(--ink);

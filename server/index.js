@@ -256,6 +256,16 @@ const routes = [
     sendJson(res, 201, { island: publicIsland(island), ownerToken });
   }],
 
+  // Rename island: owner only. Same rules as creating one (1–30 characters).
+  ['PATCH', /^\/api\/islands\/([\w-]+)$/, async (req, res, id) => {
+    const island = loadIsland(id);
+    requireOwner(req, island);
+    const body = await readJson(req);
+    const name = cleanText(body.name, 30);
+    if (!name) throw new HttpError(400, 'islandNameRequired');
+    sendJson(res, 200, { island: publicIsland(db.renameIsland(island.id, name)) });
+  }],
+
   // View island: owner or residents only.
   ['GET', /^\/api\/islands\/([\w-]+)$/, (req, res, id) => {
     const island = loadIsland(id);

@@ -8,7 +8,7 @@ let srv;
 before(async () => { srv = await startServer(); });
 after(async () => { await srv.stop(); srv.cleanup(); });
 
-test('residents and tokens are isolated between islands', async () => {
+test('residents, tokens and renaming are isolated between islands', async () => {
   const A = await islandWithInvite(srv.api, 'Island A');
   const B = await islandWithInvite(srv.api, 'Island B');
   const joinA = await srv.api('POST', `/api/invites/${A.code}/accept`, { body: joinBody({ nickname: 'Ann' }) });
@@ -42,6 +42,19 @@ test('residents and tokens are isolated between islands', async () => {
   assert.ok(careViaA.status >= 400 && careViaA.status < 500, `cross-island resident id must fail, got ${careViaA.status}`);
   const removeViaA = await srv.api('DELETE', `/api/islands/${A.id}/residents/${benId}`, { token: A.owner });
   assert.equal(removeViaA.status, 404);
+
+  // Only B's owner can rename B: not A's resident, not A's owner, and not with a blank name.
+  const renameB = (token, name) => srv.api('PATCH', `/api/islands/${B.id}`, { token, body: { name } });
+  assert.equal((await renameB(annToken, 'Taken')).status, 403);
+  assert.equal((await renameB(A.owner, 'Taken')).status, 403);
+  assert.equal((await renameB(B.owner, '   ')).status, 400);
+  const renamed = await renameB(B.owner, '  Island   Bee  ');
+  assert.equal(renamed.status, 200);
+  assert.equal(renamed.data.island.name, 'Island Bee', 'name is trimmed and spaces collapsed');
+  const benView = await srv.api('GET', `/api/islands/${B.id}`, { token: joinB.data.residentToken });
+  assert.equal(benView.data.island.name, 'Island Bee', "B's resident sees the new name");
+  const aView = await srv.api('GET', `/api/islands/${A.id}`, { token: A.owner });
+  assert.equal(aView.data.island.name, 'Island A', 'A is unchanged');
 
   // Ben is untouched on B; A's invite code does not work as B's.
   const after = await srv.api('GET', `/api/islands/${B.id}`, { token: B.owner });

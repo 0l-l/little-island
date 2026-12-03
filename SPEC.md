@@ -110,7 +110,7 @@ Drinks and gifts also appear on the resident’s **welcome-back screen**, next t
 
 ## Core flows
 
-1. **Create island** on `/` → `POST /api/islands { name, timeZone }` → owner token saved → `/i/:id`.
+1. **Create island** on `/` → `POST /api/islands { name, timeZone }` → owner token saved → `/i/:id`. The owner can rename it later with the pencil next to the name (`PATCH /api/islands/:id`); residents see the new name on their next refresh.
 2. **Invite**: Residents panel → “New invite link” → `/join/<code>`, copy or take back.
 3. **Move in**: friend opens the link → nickname, **birthday (required)**, look (4 tabs) → **guestbook message (required) + optional signature** → `POST /api/invites/:code/accept` → resident token saved → `/i/:id`. Reopening the link later (any device) → “Welcome back” → `POST /api/invites/:code/resume`.
 4. **Daily question** (resident, Today): answer → `POST /api/islands/:id/task` → owner +20 coins. The Today button has a dot until answered. Owner reads all answers in **Shares**, grouped by day.
@@ -137,6 +137,7 @@ JSON in and out. Calls that need an identity send `Authorization: Bearer <token>
 | --- | --- | --- | --- | --- |
 | POST | `/api/islands` | – | `{ name, timeZone }` | `201 { island, ownerToken }` |
 | GET | `/api/islands/:id` | owner/resident | – | island view (below); stranger `403`, missing `404` |
+| PATCH | `/api/islands/:id` | owner | `{ name }` | `{ island }`; blank name `400`, anyone else `403`. Name is trimmed, spaces collapsed, max 30 characters |
 | GET | `/api/islands/:id/guestbook` | owner/resident | – | `{ island, owner {nickname, avatar}, entries: [{ id, nickname, avatar, birthday, message, signature, signed_at, reply, reply_at, heart }] }` |
 | POST | `/api/islands/:id/guestbook` | resident | `{ message, signature? }` | `{ ok }`; empty message / bad signature `400` |
 | POST | `/api/islands/:id/guestbook/seen` | owner | – | clears the owner’s “new messages” count |

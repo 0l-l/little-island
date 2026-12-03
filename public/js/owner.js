@@ -314,6 +314,38 @@ export function ownerDock() {
   ];
 }
 
+// ---------- Rename (pencil next to the island name) ----------
+function setupRename() {
+  const btn = $('rename-btn');
+  btn.innerHTML = icon('pencil');
+  btn.hidden = false;
+  btn.addEventListener('click', () => {
+    openPanel('rename', t('rename.title'));
+    $('rename-input').value = state?.island?.name || '';
+    $('rename-msg').textContent = '';
+    $('rename-input').focus();
+    $('rename-input').select();
+  });
+  $('rename-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('rename-msg');
+    const save = e.target.querySelector('button[type=submit]');
+    const name = $('rename-input').value.trim();
+    msg.classList.remove('error');
+    save.disabled = true;
+    try {
+      const res = await api(`/api/islands/${islandId}`, { method: 'PATCH', body: { name }, islandId });
+      msg.textContent = t('rename.saved', { name: res.island.name });
+      await reload(); // updates the HUD, page title and this device's island list
+    } catch (err) {
+      msg.textContent = err.message;
+      msg.classList.add('error');
+    } finally {
+      save.disabled = false;
+    }
+  });
+}
+
 export function setupOwner(id, reloadIsland) {
   islandId = id;
   reload = reloadIsland;
@@ -322,6 +354,8 @@ export function setupOwner(id, reloadIsland) {
   setupGuestbook(ctx());
   onResidentTap((r) => { if (!r.is_owner) openCare(r.id); });
   setupBirthdays(ctx());
+
+  setupRename();
 
   $('new-invite').addEventListener('click', async () => {
     $('invite-error').textContent = '';

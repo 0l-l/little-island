@@ -92,6 +92,7 @@
       <div class="hud-title paper">
         <h1 id="island-name"></h1>
         <span class="role-badge" id="role-badge"></span>
+        <button class="icon-btn hud-rename" id="rename-btn" type="button" data-i18n-aria="rename.aria" hidden></button>
       </div>
       <button class="icon-btn paper lang-btn" id="lang-btn" type="button"></button>
       <div class="hud-stats">
@@ -196,6 +197,19 @@
               <button class="btn" type="submit" data-i18n="save"></button>
             </div>
             <p class="status-msg" id="bday-msg" role="status"></p>
+          </form>
+        </section>
+
+        <!-- Owner: rename the island -->
+        <section data-panel="rename">
+          <form id="rename-form" class="rename-form">
+            <label for="rename-input" data-i18n="rename.label"></label>
+            <input type="text" id="rename-input" maxlength="30" required autocomplete="off" />
+            <p class="muted" data-i18n="rename.about"></p>
+            <div class="form-foot">
+              <button class="btn" type="submit" data-i18n="rename.save"></button>
+            </div>
+            <p class="status-msg" id="rename-msg" role="status"></p>
           </form>
         </section>
 

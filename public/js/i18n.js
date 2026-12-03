@@ -118,6 +118,7 @@ const EN = {
   'movein.title': 'Move in yourself', 'movein.about': 'Make your own resident and live with your friends.', 'movein.btn': 'Move in',
 
   // birthdays
+  'rename.aria': 'Rename this island', 'rename.title': 'Rename island', 'rename.label': 'Island name', 'rename.about': 'Up to 30 characters. Everyone on the island sees the new name.', 'rename.save': 'Save name', 'rename.saved': 'Renamed to “{name}”.',
   'bday.title': 'Birthdays', 'bday.about': 'Everyone on the island. Birthdays within a week get a reminder.',
   'bday.none': 'No birthdays yet.', 'bday.today': 'Today!', 'bday.tomorrow': 'Tomorrow', 'bday.inDays': 'in {n} days', 'bday.turns': 'turns {n}',
   'bday.banner': "Today is {names}'s birthday!", 'bday.sendGift': 'Send a gift', 'bday.mine': 'My birthday', 'bday.saved': 'Saved.',
@@ -299,6 +300,7 @@ const ZH = {
   'invite.new': '生成邀请链接', 'invite.revoke': '收回', 'invite.revokeConfirm': '确定？',
   'movein.title': '你也搬进来', 'movein.about': '捏一个自己的小人，和朋友们住在一起。', 'movein.btn': '搬进来',
 
+  'rename.aria': '给小岛改名', 'rename.title': '给小岛改名', 'rename.label': '小岛名字', 'rename.about': '最多 30 个字。岛上每个人都会看到新名字。', 'rename.save': '保存名字', 'rename.saved': '已改名为「{name}」。',
   'bday.title': '生日', 'bday.about': '岛上每个人的生日。一周内要过生日的人会有提醒。',
   'bday.none': '还没有生日信息。', 'bday.today': '就是今天！', 'bday.tomorrow': '明天', 'bday.inDays': '还有 {n} 天', 'bday.turns': '满 {n} 岁',
   'bday.banner': '今天是 {names} 的生日！', 'bday.sendGift': '送份礼物', 'bday.mine': '我的生日', 'bday.saved': '保存好了。',

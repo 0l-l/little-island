@@ -184,6 +184,7 @@ export function openDb(path) {
     getIsland: db.prepare('SELECT * FROM islands WHERE id = ?'),
     addCoins: db.prepare('UPDATE islands SET coins = coins + ? WHERE id = ?'),
     setLevel: db.prepare('UPDATE islands SET level = ? WHERE id = ?'),
+    rename: db.prepare('UPDATE islands SET name = ? WHERE id = ?'),
     setEnergy: db.prepare('UPDATE islands SET owner_energy = ?, owner_energy_at = ? WHERE id = ?'),
 
     insertResident: db.prepare(
@@ -339,6 +340,7 @@ export function openDb(path) {
       return q.getIsland.get(id);
     },
     getIsland: (id) => q.getIsland.get(id),
+    renameIsland: (id, name) => { q.rename.run(name, id); return q.getIsland.get(id); },
     islandTz,
     today,
     friendCount: (islandId) => q.friendCount.get(islandId).n,
