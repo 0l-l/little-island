@@ -303,7 +303,7 @@ const routes = [
     const island = loadIsland(id);
     requireMember(req, island);
     const owner = db.listResidents(island.id).find((r) => r.is_owner);
-    const entries = db.guestbook(island.id).map((e) => ({ ...e, signed_at: iso(e.signed_at), reply_at: iso(e.reply_at) }));
+    const entries = db.guestbook(island.id).map((e) => ({ ...e, signed_at: iso(e.signed_at), edited_at: iso(e.edited_at), reply_at: iso(e.reply_at) }));
     sendJson(res, 200, { entries, island: publicIsland(island), owner: owner ? { nickname: owner.nickname, avatar: owner.avatar } : null });
   }],
   // A resident writes (or rewrites) their message to the owner.
@@ -523,7 +523,7 @@ const routes = [
     const found = db.lookupInvite(code);
     if (found.state === 'dead') throw new HttpError(410, 'linkDead');
     const island = { id: found.invite.island_id, name: found.invite.island_name };
-    sendJson(res, 200, { state: found.state, island, resident: found.resident ?? null });
+    sendJson(res, 200, { state: found.state, island, resident: found.resident ?? null, messageMaxLength: RULES.messageMaxLength });
   }],
   // First use: create the resident; this device gets a resident token.
   ['POST', /^\/api\/invites\/([\w-]+)\/accept$/, async (req, res, code) => {

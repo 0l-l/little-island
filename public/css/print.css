@@ -79,6 +79,10 @@
 .print-card .yb-heart { width: 13mm; top: 6mm; right: 7mm; }
 .print-card .yb-reply { margin-left: 10mm; }
 .print-card .yb-reply p { font-size: 14pt; }
+/* A long message gets a whole page; type shrinks a little as it grows */
+.print-stack.single { grid-template-rows: 1fr; }
+.print-card.long .yb-message { font-size: 15pt; line-height: 1.5; }
+.print-card.xl .yb-message { font-size: 13pt; line-height: 1.45; }
 .print-empty { font: 18pt var(--font-display); text-align: center; margin-top: 90mm; }
 
 /* Back page */

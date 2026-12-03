@@ -35,7 +35,7 @@ function enter(res, islandName) {
 }
 
 try {
-  const { state, island, resident } = await api(`/api/invites/${code}`);
+  const { state, island, resident, messageMaxLength } = await api(`/api/invites/${code}`);
 
   if (getOwnerToken(island.id)) {
     status(t('join.ownIsland'), t('join.ownIslandText'), { href: `/i/${island.id}`, label: t('join.backToMine') });
@@ -63,7 +63,10 @@ try {
     const maker = mountMaker($('maker'), { birthday: true });
     $('join-sign-intro').textContent = t('join.signIntro', { island: island.name });
     const msg = $('join-message');
-    msg.addEventListener('input', () => ($('join-count').textContent = `${msg.value.length} / 200`));
+    if (messageMaxLength) msg.maxLength = messageMaxLength;
+    const count = () => ($('join-count').textContent = `${msg.value.length} / ${msg.maxLength}`);
+    msg.addEventListener('input', count);
+    count();
     const pad = mountSignaturePad($('join-pad'));
     $('join-form').addEventListener('submit', async (e) => {
       e.preventDefault();

@@ -10,6 +10,9 @@ const islandId = location.pathname.split('/')[2];
 const book = document.getElementById('book');
 const NOTE_COLORS = ['--paper', '--body-butter', '--body-sky', '--body-rose', '--body-mint', '--body-lilac'];
 const PER_PAGE = 2;
+const LONG_MESSAGE = 260;  // characters (message + reply) that no longer fit half a page
+const XL_MESSAGE = 700;    // smaller type still on its own page
+const isLong = (e) => e.message.length + (e.reply?.length || 0) > LONG_MESSAGE;
 
 applyI18n();
 document.getElementById('back-link').href = `/i/${islandId}`;
@@ -105,7 +108,7 @@ function card(e, i, ownerName) {
   } else {
     foot.append(el('span', 'yb-sig-text', `— ${e.nickname}`));
   }
-  foot.append(el('span', 'muted small', fmtTime(e.signed_at)));
+  foot.append(el('span', 'muted small', e.edited_at ? `${fmtTime(e.signed_at)} · ${t('gb.edited')}` : fmtTime(e.signed_at)));
   c.append(foot);
   if (e.heart) {
     const h = el('span', 'yb-heart');
@@ -145,10 +148,26 @@ async function build() {
     p.append(el('p', 'print-empty', t('print.empty')));
     pageNumber(p, n++);
   }
-  for (let i = 0; i < signed.length; i += PER_PAGE) {
+  // Short messages share a page (two per page); a long one gets a page to itself,
+  // with smaller type the longer it is, so nothing is cut off.
+  const pages = [];
+  for (const e of signed) {
+    const last = pages.at(-1);
+    if (isLong(e)) pages.push([e]);
+    else if (last && last.length < PER_PAGE && !isLong(last[0])) last.push(e);
+    else pages.push([e]);
+  }
+  let idx = 0;
+  for (const group of pages) {
     const p = page('messages');
-    const stack = el('div', 'print-stack');
-    signed.slice(i, i + PER_PAGE).forEach((e, k) => stack.append(card(e, i + k, ownerName)));
+    const stack = el('div', `print-stack${group.length === 1 && isLong(group[0]) ? ' single' : ''}`);
+    for (const e of group) {
+      const c = card(e, idx++, ownerName);
+      const len = e.message.length + (e.reply?.length || 0);
+      if (len > XL_MESSAGE) c.classList.add('xl');
+      else if (len > LONG_MESSAGE) c.classList.add('long');
+      stack.append(c);
+    }
     p.append(stack);
     pageNumber(p, n++);
   }

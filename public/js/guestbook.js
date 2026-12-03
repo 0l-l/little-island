@@ -112,7 +112,7 @@ async function renderYearbook() {
     card.append(head);
 
     if (e.message) {
-      card.append(el('p', 'yb-message', e.message));
+      card.append(messageBox(e.message));
       const foot = el('footer', 'yb-foot');
       if (e.signature) {
         const img = el('img', 'yb-sig');
@@ -122,7 +122,7 @@ async function renderYearbook() {
       } else {
         foot.append(el('span', 'yb-sig-text', `— ${e.nickname}`));
       }
-      foot.append(el('span', 'muted small', fmtTime(e.signed_at)));
+      foot.append(el('span', 'muted small', signedLine(e)));
       card.append(foot);
     } else {
       card.append(el('p', 'yb-message muted', t('gb.notYet')));
@@ -146,6 +146,30 @@ async function renderYearbook() {
     }
     grid.append(card);
   });
+}
+
+// A message longer than the card scrolls inside it, with a hint and a soft fade
+// at the bottom until the reader reaches the end. Short messages look as before.
+function messageBox(text) {
+  const box = el('div', 'yb-scroll');
+  box.append(el('p', 'yb-message', text));
+  const hint = el('span', 'yb-more', t('gb.scrollMore'));
+  const wrap = el('div', 'yb-message-wrap');
+  wrap.append(box, hint);
+  const update = () => {
+    const overflow = box.scrollHeight > box.clientHeight + 2;
+    const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
+    wrap.classList.toggle('scrolls', overflow);
+    wrap.classList.toggle('at-end', !overflow || atEnd);
+    if (overflow) { box.tabIndex = 0; box.setAttribute('role', 'region'); box.setAttribute('aria-label', t('gb.messageLabel')); }
+  };
+  box.addEventListener('scroll', update, { passive: true });
+  requestAnimationFrame(update);
+  return wrap;
+}
+
+export function signedLine(e) {
+  return e.edited_at ? `${fmtTime(e.signed_at)} · ${t('gb.edited')}` : fmtTime(e.signed_at);
 }
 
 function replyNote(e) {

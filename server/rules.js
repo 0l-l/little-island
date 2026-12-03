@@ -10,11 +10,11 @@ export const RULES = {
   decayEveryHours: 12,      // ...every this many hours without care
 
   // Owner energy
-  energyMax: 100,
+  energyMax: 1000,          // high so the owner can play with many friends a day
   energyRegenPerHour: 10,   // 1 point every 6 minutes
 
   // Owner coins
-  coinsStart: 100,
+  coinsStart: 10000,        // a new island starts with this much to build with
   taskReward: 20,           // coins the owner earns when a resident answers the daily question
 
   // Island size. Level 2 unlocks with enough residents (owner's own avatar not counted).
@@ -36,7 +36,7 @@ export const RULES = {
   noticeMaxLength: 140,
 
   // Guestbook
-  messageMaxLength: 200,      // message to the owner
+  messageMaxLength: 1000,     // message to the owner (long ones scroll inside their card)
   replyMaxLength: 140,        // owner's reply to a message
   signatureMaxChars: 150000,  // drawn signature as a PNG data URL (~110 KB)
 

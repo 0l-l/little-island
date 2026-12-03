@@ -27,9 +27,9 @@ All numbers live in the `EDIT ME` block at the top of `server/rules.js`.
 | --- | --- |
 | New resident mood / max | 60 / 100 |
 | Mood decay | −10 every 12 hours |
-| Owner energy | max 100, +1 every 6 minutes |
+| Owner energy | max 1000, +1 every 6 minutes |
 | Care (walk / snack / pat) | energy −30 / −20 / −10, mood +10 each; each kind **once per resident per day** |
-| Starting coins | 100 |
+| Starting coins | 10000 (islands made before this change were topped up once: energy full, coins raised to 10000) |
 | Daily question reward | +20 coins to the owner per answer (one question per resident per day) |
 | Buildings | Notice board 50 · Garden 120 · Café 200 · Gift shop 250 (one of each) |
 | Café | 15 coins → mood +10, one drink per resident per day |
@@ -48,15 +48,15 @@ Daily questions are in `server/tasks.js`: 40 small, random, friendship-flavored 
 
 - A big **guestbook board** stands near the top of every island — free, always there. Its notes multiply as friends sign. The owner sees “Guestbook · N new” and a dock badge when someone signs or edits.
 - Tapping it (or the **Guestbook / Book** dock button) opens the **yearbook**: a lined notebook page with one taped, slightly tilted note card per friend — avatar, name, message in the hand-drawn font, signature image (or “— name”), date. Friends who have not signed yet show as faded cards. Everyone on the island can read it.
-- **Moving in requires a message** to the owner (≤ 200 characters). The **signature** is optional: a drawing pad (finger, mouse or pen) that saves a transparent PNG.
-- Residents can **edit** their message and signature any time (their card in the yearbook, or **Me → Edit my message**). Residents who moved in before the guestbook existed get a “Sign the guestbook” prompt each visit (with “Later”) and a “!” on the dock button until they sign.
+- **Moving in requires a message** to the owner (≤ 1000 characters, `RULES.messageMaxLength`). On a card, a message taller than `--note-max` scrolls inside the card, with a fade and a “Scroll for more” hint until the end. The **signature** is optional: a drawing pad (finger, mouse or pen) that saves a transparent PNG.
+- Residents can **edit** their message and signature any time (their card in the yearbook, or **Me → Edit my message**). An edited message shows “· edited” next to its time (`edited_at`, set only when an existing message changes) and keeps its place: cards are in move-in order. Residents who moved in before the guestbook existed get a “Sign the guestbook” prompt each visit (with “Later”) and a “!” on the dock button until they sign.
 - The owner does not sign their own guestbook, but can **heart** and **reply to** each message (one line, ≤ 140 characters) right on the card: a heart sticker appears in the corner and the reply shows as a dashed note labelled “Reply from {owner}”. Tap again to un-heart; saving an empty reply removes it. The resident sees both on their card, and their next **welcome-back** screen says “The owner hearted your guestbook message” / “The owner replied: …”.
 
 ## Printable yearbook (PDF)
 
 - **Export PDF** in the yearbook opens `/i/:id/yearbook` in a new tab: the guestbook laid out as **A4 pages** in the same colored-pencil style (paper grain, hand-drawn page frame, notebook lines, pencil avatars, taped note cards, hand-drawn fonts).
   - **Cover:** island name, “A yearbook of N messages”, everyone standing on a hand-drawn island (owner first), “Kept by {owner}”, date.
-  - **Message pages:** two friends per page — big avatar, name, birthday, message, signature, date, the owner’s heart and reply. Page numbers at the bottom.
+  - **Message pages:** two friends per page — big avatar, name, birthday, message, signature, date, the owner’s heart and reply. Page numbers at the bottom. A long message (message + reply over 260 characters) gets a page to itself with slightly smaller type (15 pt; 13 pt over 700), so nothing is cut off.
   - **Back page:** “Everyone on {island}” with every resident, a closing line, a little island doodle, print date.
 - **Save as PDF** waits for the fonts, then opens the browser’s print dialog; choose “Save as PDF” (turn on “Background graphics” if colors are missing). Using the browser keeps everything vector and selectable and needs no extra software.
 - Owner and residents can both export; strangers get “Only people who live on this island can open its yearbook.” Follows the chosen language.

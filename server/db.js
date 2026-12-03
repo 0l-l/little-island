@@ -9,7 +9,7 @@ import {
 } from './rules.js';
 import { normalizeAvatar } from '../public/js/avatar-options.js';
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 10;
 
 // The v2 schema. New databases start here and then run every migration below,
 // so there is exactly one path to the current schema.
@@ -150,6 +150,16 @@ const MIGRATIONS = {
     ALTER TABLE residents ADD COLUMN owner_heart INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE residents ADD COLUMN owner_heart_at TEXT;
   `,
+  // v9: remember when a guestbook message was changed after it was first written.
+  9: `
+    ALTER TABLE residents ADD COLUMN edited_at TEXT;
+  `,
+  // v10: bigger owner energy and starting coins. Existing islands are topped up once:
+  // energy refilled to the new maximum, coins raised to the new start (never lowered).
+  10: `
+    UPDATE islands SET owner_energy = ${RULES.energyMax}, owner_energy_at = datetime('now', 'subsec'),
+                       coins = MAX(coins, ${RULES.coinsStart});
+  `,
 };
 
 function migrate(db) {
@@ -180,7 +190,8 @@ export function openDb(path) {
 
   const RES_COLS = 'id, island_id, nickname, avatar, is_owner, created_at, mood, mood_updated_at, last_seen_at, birthday, signed_at';
   const q = {
-    insertIsland: db.prepare('INSERT INTO islands (id, name, owner_token_hash, time_zone) VALUES (?, ?, ?, ?)'),
+    // Coins and energy are written explicitly: column defaults were fixed when the table was made.
+    insertIsland: db.prepare('INSERT INTO islands (id, name, owner_token_hash, time_zone, coins, owner_energy) VALUES (?, ?, ?, ?, ?, ?)'),
     getIsland: db.prepare('SELECT * FROM islands WHERE id = ?'),
     addCoins: db.prepare('UPDATE islands SET coins = coins + ? WHERE id = ?'),
     setLevel: db.prepare('UPDATE islands SET level = ? WHERE id = ?'),
@@ -202,11 +213,12 @@ export function openDb(path) {
     setMood: db.prepare("UPDATE residents SET mood = ?, mood_updated_at = datetime('now') WHERE id = ?"),
     setBirthday: db.prepare('UPDATE residents SET birthday = ? WHERE id = ?'),
     setAvatar: db.prepare('UPDATE residents SET avatar = ? WHERE id = ?'),
-    setGuestbook: db.prepare("UPDATE residents SET message = ?, signature = ?, signed_at = datetime('now', 'subsec') WHERE id = ?"),
+    setGuestbook: db.prepare(`UPDATE residents SET message = ?, signature = ?, signed_at = datetime('now', 'subsec'),
+      edited_at = CASE WHEN message IS NULL THEN edited_at ELSE datetime('now', 'subsec') END WHERE id = ?`),
     guestbook: db.prepare(`
-      SELECT id, nickname, avatar, is_owner, birthday, message, signature, signed_at, created_at,
+      SELECT id, nickname, avatar, is_owner, birthday, message, signature, signed_at, edited_at, created_at,
              owner_reply, owner_reply_at, owner_heart, owner_heart_at
-      FROM residents WHERE island_id = ? AND is_owner = 0 ORDER BY COALESCE(signed_at, created_at)`),
+      FROM residents WHERE island_id = ? AND is_owner = 0 ORDER BY created_at`),   // move-in order, so editing keeps a card in place
     setReply: db.prepare(`UPDATE residents SET owner_reply = ?, owner_reply_at = CASE WHEN ? IS NULL THEN NULL ELSE datetime('now', 'subsec') END
       WHERE id = ? AND island_id = ? AND is_owner = 0`),
     setHeart: db.prepare(`UPDATE residents SET owner_heart = ?, owner_heart_at = CASE WHEN ? = 1 THEN datetime('now', 'subsec') ELSE NULL END
@@ -336,7 +348,7 @@ export function openDb(path) {
   return {
     // ----- Islands -----
     createIsland(id, name, ownerTokenHash, timeZone) {
-      q.insertIsland.run(id, name, ownerTokenHash, timeZone);
+      q.insertIsland.run(id, name, ownerTokenHash, timeZone, RULES.coinsStart, RULES.energyMax);
       return q.getIsland.get(id);
     },
     getIsland: (id) => q.getIsland.get(id),
@@ -374,7 +386,7 @@ export function openDb(path) {
     setGuestbook: (residentId, message, signature) => q.setGuestbook.run(message, signature, residentId),
     guestbook: (islandId) => q.guestbook.all(islandId).map((r) => ({
       id: r.id, nickname: r.nickname, avatar: normalizeAvatar(JSON.parse(r.avatar)),
-      birthday: r.birthday, message: r.message, signature: r.signature, signed_at: r.signed_at,
+      birthday: r.birthday, message: r.message, signature: r.signature, signed_at: r.signed_at, edited_at: r.edited_at,
       reply: r.owner_reply, reply_at: r.owner_reply_at, heart: !!r.owner_heart,
     })),
     setReply: (islandId, rid, reply) => q.setReply.run(reply, reply, rid, islandId).changes > 0,

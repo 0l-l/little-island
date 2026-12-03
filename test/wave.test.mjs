@@ -79,10 +79,13 @@ async function launchChrome() {
     page,
     async close() {
       ws.close();
-      const exited = new Promise((r) => proc.once('exit', r));
-      proc.kill();
-      await exited;
-      rmSync(profile, { recursive: true, force: true });
+      if (proc.exitCode === null) {
+        const exited = new Promise((r) => proc.once('exit', r));
+        proc.kill();
+        await Promise.race([exited, sleep(5000)]);
+      }
+      // Chrome's helper processes can still be writing the profile for a moment.
+      try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* temp dir; ignore */ }
     },
   };
 }
@@ -93,9 +96,10 @@ before(async () => {
   if (CHROME) chrome = await launchChrome();
 });
 after(async () => {
-  await chrome?.close();
-  await srv.stop();
-  srv.cleanup();
+  try { await chrome?.close(); } finally {
+    await srv.stop();
+    srv.cleanup();
+  }
 });
 
 test('tapped resident switches to wave in place, then returns to idle and keeps wandering',

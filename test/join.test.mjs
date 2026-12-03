@@ -8,7 +8,7 @@ let srv;
 before(async () => { srv = await startServer(); });
 after(async () => { await srv.stop(); srv.cleanup(); });
 
-test('bad join data is rejected (nothing created); messy data is cleaned', async () => {
+test('bad join data is rejected; messy data is cleaned; a message can be edited later', async () => {
   const { id, owner, code } = await islandWithInvite(srv.api);
   const accept = (body) => srv.api('POST', `/api/invites/${code}/accept`, { body });
 
@@ -36,7 +36,7 @@ test('bad join data is rejected (nothing created); messy data is cleaned', async
   const r = await srv.api('POST', `/api/invites/${next.code}/accept`, {
     body: joinBody({
       nickname: '  Very   long   nickname that goes on  ',
-      message: 'x'.repeat(500),
+      message: 'x'.repeat(1500),
       avatar: { skin: 'peach', hair: '<img src=x>', hat: 'definitely-not-a-hat' },
     }),
   });
@@ -49,7 +49,26 @@ test('bad join data is rejected (nothing created); messy data is cleaned', async
 
   const gb = await srv.api('GET', `/api/islands/${next.id}/guestbook`, { token: next.owner });
   assert.equal(gb.status, 200);
-  assert.ok(gb.data.entries[0].message.length <= 200, 'message capped at 200');
+  assert.equal(gb.data.entries[0].message.length, 1000, 'long messages are kept, capped at 1000');
+  assert.equal(gb.data.entries[0].edited_at, null, 'a first message is not marked edited');
+
+  // The resident can come back and edit it: the new text is saved and marked edited,
+  // a blank edit is refused, and the card keeps its place in the guestbook.
+  const token = r.data.residentToken;
+  const other = await islandWithInvite(srv.api);   // unrelated island, unaffected
+  const second = await srv.api('POST', `/api/islands/${next.id}/invites`, { token: next.owner });
+  await srv.api('POST', `/api/invites/${second.data.invite.code}/accept`, { body: joinBody({ nickname: 'Second' }) });
+  const blank = await srv.api('POST', `/api/islands/${next.id}/guestbook`, { token, body: { message: '  ' } });
+  assert.equal(blank.status, 400);
+  const edited = await srv.api('POST', `/api/islands/${next.id}/guestbook`, { token, body: { message: 'Rewritten, much longer\nwith a second line.' } });
+  assert.equal(edited.status, 200);
+  const after = await srv.api('GET', `/api/islands/${next.id}/guestbook`, { token: next.owner });
+  assert.deepEqual(after.data.entries.map((e) => e.nickname), [r.data.resident.nickname, 'Second'], 'edited card keeps its place');
+  assert.equal(after.data.entries[0].message, 'Rewritten, much longer\nwith a second line.');
+  assert.ok(after.data.entries[0].edited_at, 'edited message is marked');
+  assert.equal(after.data.entries[1].edited_at, null);
+  const otherBook = await srv.api('GET', `/api/islands/${other.id}/guestbook`, { token: other.owner });
+  assert.equal(otherBook.data.entries.length, 0);
 });
 
 test('a failed submit can be retried with the same invite link', async () => {

@@ -97,6 +97,7 @@
   --walk-ms: 2600ms;       /* how long one walk step takes */
   --wave-ms: 900ms;        /* wave animation length */
   --cheer-ms: 700ms;       /* little hop when mood goes up */
+  --note-max: 16rem;       /* guestbook card: taller messages scroll inside the card */
   --sleep-ms: 9000ms;      /* how long a resident naps at night */
   --heart-ms: 1400ms;      /* heart floating up after care */
   --panel-ms: 240ms;       /* panel slide */
@@ -720,6 +721,21 @@ input[type="date"]:focus { outline: 3px solid var(--body-butter); outline-offset
   margin: 0; font: 1.25rem/1.5 var(--font-display);
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
+/* Long messages scroll inside the card; the bottom fades until you reach the end. */
+.yb-scroll {
+  max-height: var(--note-max);
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--ink-soft) transparent;
+  padding-right: 6px;
+}
+.yb-scroll:focus-visible { outline: 3px solid var(--body-butter); outline-offset: 2px; border-radius: 6px; }
+.yb-message-wrap.scrolls:not(.at-end) .yb-scroll {
+  -webkit-mask-image: linear-gradient(#000 78%, transparent);
+          mask-image: linear-gradient(#000 78%, transparent);
+}
+.yb-more { display: none; margin-top: 4px; font-size: 0.85rem; color: var(--ink-soft); }
+.yb-more::before { content: '\2193  '; }   /* down arrow */
+.yb-message-wrap.scrolls:not(.at-end) .yb-more { display: block; }
 .yb-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .yb-sig { width: 150px; height: auto; display: block; }
 .yb-sig-text { font: 1.2rem var(--font-display); }
