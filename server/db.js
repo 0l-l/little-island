@@ -4,12 +4,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
-  RULES, BUILDINGS, CAFE, GIFTS, GARDEN,
+  RULES, BUILDINGS, CAFE, GIFTS, GARDEN, WEARABLES,
   effectiveMood, energyState, dayIn, sqlTimeMs, toSqlTime, nearBirthday,
 } from './rules.js';
 import { normalizeAvatar } from '../public/js/avatar-options.js';
 
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 13;
 
 // The v2 schema. New databases start here and then run every migration below,
 // so there is exactly one path to the current schema.
@@ -173,7 +173,41 @@ const MIGRATIONS = {
     );
     CREATE INDEX idx_comments_island ON guestbook_comments(island_id, created_at);
   `,
+  // v12: the owner can note who an invite link is for.
+  12: `
+    ALTER TABLE invites ADD COLUMN label TEXT;
+  `,
+  // v13: residents earn coins from the daily question and buy wearable presents
+  // for each other. worn is JSON { slot: item }.
+  13: `
+    ALTER TABLE residents ADD COLUMN wallet INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE residents ADD COLUMN worn TEXT;
+    CREATE TABLE presents (
+      id         TEXT PRIMARY KEY,
+      island_id  TEXT NOT NULL REFERENCES islands(id) ON DELETE CASCADE,
+      to_id      TEXT NOT NULL REFERENCES residents(id) ON DELETE CASCADE,
+      from_id    TEXT REFERENCES residents(id) ON DELETE SET NULL,
+      item       TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', 'subsec')),
+      seen_at    TEXT
+    );
+    CREATE INDEX idx_presents_to ON presents(to_id, created_at);
+    -- Anyone who answered in the last day already earned today's present.
+    UPDATE residents SET wallet = 10
+      WHERE id IN (SELECT resident_id FROM task_answers WHERE created_at >= datetime('now', '-1 day'));
+  `,
 };
+
+// worn is stored as JSON { slot: item }; drop anything unknown.
+function parseWorn(text) {
+  let raw = {};
+  try { raw = JSON.parse(text || '{}') ?? {}; } catch { raw = {}; }
+  const out = {};
+  for (const [slot, item] of Object.entries(raw)) {
+    if (WEARABLES[item]?.slot === slot) out[slot] = item;
+  }
+  return out;
+}
 
 function migrate(db) {
   let { user_version: v } = db.prepare('PRAGMA user_version').get();
@@ -201,12 +235,25 @@ export function openDb(path) {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   migrate(db);
 
-  const RES_COLS = 'id, island_id, nickname, avatar, is_owner, created_at, mood, mood_updated_at, last_seen_at, birthday, signed_at';
+  const RES_COLS = 'id, island_id, nickname, avatar, is_owner, created_at, mood, mood_updated_at, last_seen_at, birthday, signed_at, wallet, worn';
   const q = {
     // Coins and energy are written explicitly: column defaults were fixed when the table was made.
     insertIsland: db.prepare('INSERT INTO islands (id, name, owner_token_hash, time_zone, coins, owner_energy) VALUES (?, ?, ?, ?, ?, ?)'),
     getIsland: db.prepare('SELECT * FROM islands WHERE id = ?'),
     addCoins: db.prepare('UPDATE islands SET coins = coins + ? WHERE id = ?'),
+    addWallet: db.prepare('UPDATE residents SET wallet = wallet + ? WHERE id = ?'),
+    spendWallet: db.prepare('UPDATE residents SET wallet = wallet - ? WHERE id = ? AND wallet >= ?'),
+    setWorn: db.prepare('UPDATE residents SET worn = ? WHERE id = ?'),
+    insertPresent: db.prepare('INSERT INTO presents (id, island_id, to_id, from_id, item) VALUES (?, ?, ?, ?, ?)'),
+    ownsItem: db.prepare('SELECT 1 FROM presents WHERE to_id = ? AND item = ? LIMIT 1'),
+    inventory: db.prepare(`
+      SELECT item, COUNT(*) AS n, MAX(created_at) AS last_at FROM presents
+      WHERE to_id = ? GROUP BY item ORDER BY MAX(created_at) DESC`),
+    unseenPresents: db.prepare(`
+      SELECT p.id, p.item, p.created_at, r.nickname AS from_name FROM presents p
+      LEFT JOIN residents r ON r.id = p.from_id
+      WHERE p.to_id = ? AND p.seen_at IS NULL ORDER BY p.created_at`),
+    markPresentsSeen: db.prepare("UPDATE presents SET seen_at = datetime('now', 'subsec') WHERE to_id = ? AND seen_at IS NULL"),
     setLevel: db.prepare('UPDATE islands SET level = ? WHERE id = ?'),
     rename: db.prepare('UPDATE islands SET name = ? WHERE id = ?'),
     setEnergy: db.prepare('UPDATE islands SET owner_energy = ?, owner_energy_at = ? WHERE id = ?'),
@@ -255,14 +302,14 @@ export function openDb(path) {
     markGuestbookSeen: db.prepare("UPDATE islands SET guestbook_seen_at = datetime('now', 'subsec') WHERE id = ?"),
     markSeen: db.prepare("UPDATE residents SET last_seen_at = datetime('now') WHERE id = ?"),
 
-    insertInvite: db.prepare('INSERT INTO invites (code, island_id) VALUES (?, ?)'),
+    insertInvite: db.prepare('INSERT INTO invites (code, island_id, label) VALUES (?, ?, ?)'),
     getInvite: db.prepare(`
       SELECT i.code, i.island_id, i.used_by, i.revoked_at, s.name AS island_name
       FROM invites i JOIN islands s ON s.id = i.island_id WHERE i.code = ?`),
     listPendingInvites: db.prepare(`
-      SELECT code, created_at FROM invites
+      SELECT code, label, created_at FROM invites
       WHERE island_id = ? AND used_by IS NULL AND revoked_at IS NULL ORDER BY created_at`),
-    usedInvites: db.prepare('SELECT code, used_by FROM invites WHERE island_id = ? AND used_by IS NOT NULL'),
+    usedInvites: db.prepare('SELECT code, used_by, label FROM invites WHERE island_id = ? AND used_by IS NOT NULL'),
     inviteForResident: db.prepare('SELECT code FROM invites WHERE used_by = ?'),
     useInvite: db.prepare(`
       UPDATE invites SET used_by = ?, used_at = datetime('now')
@@ -334,6 +381,7 @@ export function openDb(path) {
     created_at: r.created_at,
     birthday: r.birthday ?? null,
     signed: !!r.signed_at,
+    worn: parseWorn(r.worn),
     // The owner's own avatar has no mood meter.
     mood: r.is_owner ? null : effectiveMood(r.mood, r.mood_updated_at ?? r.created_at),
   };
@@ -437,13 +485,14 @@ export function openDb(path) {
     markGuestbookSeen: (islandId) => q.markGuestbookSeen.run(islandId),
 
     // ----- Invites -----
-    createInvite(code, islandId) {
-      q.insertInvite.run(code, islandId);
-      return { code };
+    createInvite(code, islandId, label = null) {
+      q.insertInvite.run(code, islandId, label);
+      return { code, label };
     },
     listPendingInvites: (islandId) => q.listPendingInvites.all(islandId),
     revokeInvite: (islandId, code) => q.revokeInvite.run(islandId, code).changes > 0,
     residentLinks: (islandId) => Object.fromEntries(q.usedInvites.all(islandId).map((r) => [r.used_by, r.code])),
+    inviteLabels: (islandId) => Object.fromEntries(q.usedInvites.all(islandId).filter((r) => r.label).map((r) => [r.used_by, r.label])),
     linkForResident: (residentId) => q.inviteForResident.get(residentId)?.code ?? null,
     lookupInvite(code) {
       const invite = q.getInvite.get(code);
@@ -608,10 +657,45 @@ export function openDb(path) {
         if (q.getAnswer.get(residentId, day)) return { error: 'taskDone' };
         q.insertAnswer.run(island.id, residentId, day, promptId, body);
         q.addCoins.run(RULES.taskReward, island.id);
+        q.addWallet.run(RULES.taskGiftCoins, residentId);   // the resident earns a present
         return { reward: RULES.taskReward };
       });
     },
     islandAnswers: (islandId) => q.islandAnswers.all(islandId),
+
+    // ----- Presents & wearables -----
+    wallet: (residentId) => q.getResident.get(residentId)?.wallet ?? 0,
+    // One resident buys a wearable for another. Errors are message keys.
+    givePresent(id, island, fromId, toId, item) {
+      return tx(() => {
+        if (!WEARABLES[item]) return { error: 'presentUnknown' };
+        if (fromId === toId) return { error: 'presentSelf' };
+        const to = q.getResident.get(toId);
+        if (!to || to.island_id !== island.id) return { error: 'noResident', status: 404 };
+        if (to.is_owner) return { error: 'presentOwner' };
+        const price = RULES.presentPrice;
+        if (!q.spendWallet.run(price, fromId, price).changes) return { error: 'presentNoCoins', vars: { n: price } };
+        q.insertPresent.run(id, island.id, toId, fromId, item);
+        return { wallet: q.getResident.get(fromId).wallet };
+      });
+    },
+    // Put on (item) or take off (item = null) whatever is in a slot.
+    wear(residentId, slot, item) {
+      const r = q.getResident.get(residentId);
+      const worn = parseWorn(r.worn);
+      if (item) {
+        if (WEARABLES[item]?.slot !== slot) return { error: 'presentUnknown' };
+        if (!q.ownsItem.get(residentId, item)) return { error: 'wearNotOwned' };
+        worn[slot] = item;
+      } else {
+        delete worn[slot];
+      }
+      q.setWorn.run(JSON.stringify(worn), residentId);
+      return { worn };
+    },
+    inventory: (residentId) => q.inventory.all(residentId),
+    unseenPresents: (residentId) => q.unseenPresents.all(residentId),
+    markPresentsSeen: (residentId) => q.markPresentsSeen.run(residentId),
     answersToday: (island) => q.answersOnDay.get(island.id, today(island)).n,
 
     close: () => db.close(),

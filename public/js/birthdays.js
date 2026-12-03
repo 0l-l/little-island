@@ -57,7 +57,7 @@ export function renderBirthdays(c) {
   for (const r of people) {
     const li = el('li', `bday-row ${r.daysToBirthday <= state.rules.birthdayRemindDays ? 'soon' : ''}`);
     const pic = el('div', 'mini');
-    pic.innerHTML = avatarSvg(r.avatar, r.mood);
+    pic.innerHTML = avatarSvg(r.avatar, r.mood, { worn: r.worn });
     const info = el('div', 'grow');
     const name = r.id === state.me ? `${r.nickname} (${t('you')})` : r.nickname;
     info.append(el('strong', '', name),

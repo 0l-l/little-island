@@ -210,7 +210,7 @@ function personRow(r, extra) {
   const li = el('li', 'resident-row');
   const top = el('div', 'resident-row-top');
   const pic = el('div', 'mini');
-  pic.innerHTML = avatarSvg(r.avatar, r.mood);
+  pic.innerHTML = avatarSvg(r.avatar, r.mood, { worn: r.worn });
   const info = el('div', 'grow');
   info.append(el('strong', '', r.nickname), meterEl(r.mood, ctx.state.rules.moodMax, { label: t('mood') }));
   top.append(pic, info);

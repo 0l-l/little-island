@@ -109,18 +109,80 @@ const HATS = {
     + `<path d="M8.8,13 Q20,4 31.2,13" fill="none" stroke="var(--grass-dark)" stroke-width="1" opacity="0.8"/>`,
 };
 
+
+// ---------- Wearable presents (gifts between residents) ----------
+// Each item may draw a "back" layer (behind the body) and a "front" layer
+// (on top). Slots: head replaces the hat, face goes over glasses, back, hand.
+const star = (cx, cy, R, r) => Array.from({ length: 10 }, (_, k) => {
+  const a = -Math.PI / 2 + (k * Math.PI) / 5;
+  const d = k % 2 ? r : R;
+  return `${k ? 'L' : 'M'}${(cx + Math.cos(a) * d).toFixed(2)},${(cy + Math.sin(a) * d).toFixed(2)}`;
+}).join(' ') + ' Z';
+const heart = (cx, cy, w) => {
+  const k = w / 8;   // drawn 8 units wide at k = 1
+  const p = (x, y) => `${(cx + x * k).toFixed(2)},${(cy + y * k).toFixed(2)}`;
+  return `M${p(0, 4.4)} C${p(-5.2, 0.8)} ${p(-4.4, -4.8)} ${p(-1.8, -4.4)} C${p(-0.8, -4.3)} ${p(-0.2, -3.4)} ${p(0, -2.6)} C${p(0.2, -3.4)} ${p(0.8, -4.3)} ${p(1.8, -4.4)} C${p(4.4, -4.8)} ${p(5.2, 0.8)} ${p(0, 4.4)} Z`;
+};
+const wing = (flip) => {
+  const x = (v) => (flip ? 40 - v : v).toFixed(2);
+  return `<path d="M${x(12.2)},31.6 C${x(7)},25.4 ${x(1.6)},25.6 ${x(1.4)},29.6 C${x(1.2)},31.8 ${x(3)},32.6 ${x(4.6)},32.6 C${x(2)},34.2 ${x(2.2)},37.4 ${x(5.2)},37.2 C${x(4)},39.6 ${x(6.4)},41.2 ${x(9)},39.6 L${x(12.4)},37.2 Z" fill="var(--paper)" ${L}/>
+    <path d="M${x(11.4)},32.4 C${x(8)},30.6 ${x(5.6)},30.8 ${x(4.4)},31.6 M${x(11.6)},34.6 C${x(9)},34 ${x(7)},34.4 ${x(5.6)},35.6 M${x(11.8)},36.4 C${x(10)},36.6 ${x(8.6)},37.6 ${x(8)},38.6" ${THIN} stroke-width="0.8" opacity="0.7"/>`;
+};
+
+export const WEAR = {
+  sunglasses: { front: `<path d="${heart(15.8, 18.6, 7.6)}" fill="${INK}" stroke="var(--body-rose)" stroke-width="0.9"/>
+    <path d="${heart(24.2, 18.6, 7.6)}" fill="${INK}" stroke="var(--body-rose)" stroke-width="0.9"/>
+    <path d="M19.4,17.4 Q20,16.8 20.6,17.4 M12.2,16.8 L9.4,16.2 M27.8,16.8 L30.6,16.2" ${THIN} stroke-width="1.2"/>
+    <path d="M13.4,16.6 l1.6,-0.4" stroke="#fff" stroke-width="0.8" stroke-linecap="round" opacity="0.75"/>` },
+  crown: { front: HATS.crown },
+  halo: { front: `<ellipse cx="20" cy="3.4" rx="8.6" ry="2.4" fill="none" stroke="${INK}" stroke-width="3.4" opacity="0.85"/>
+    <ellipse cx="20" cy="3.4" rx="8.6" ry="2.4" fill="none" stroke="var(--crown)" stroke-width="1.9"/>` },
+  bunny: { front: `<path d="M12.4,11 C10.6,5.6 11.2,0.8 13.6,0.8 C16,0.8 16.8,5.6 15.8,10.4 Z" fill="var(--paper)" ${L}/>
+    <path d="M13.3,9.2 C12.5,6 12.9,2.8 13.7,2.8 C14.6,2.8 15,5.8 14.6,9" fill="var(--body-rose)"/>
+    <path d="M27.6,11 C29.4,5.6 28.8,0.8 26.4,0.8 C24,0.8 23.2,5.6 24.2,10.4 Z" fill="var(--paper)" ${L}/>
+    <path d="M26.7,9.2 C27.5,6 27.1,2.8 26.3,2.8 C25.4,2.8 25,5.8 25.4,9" fill="var(--body-rose)"/>
+    <path d="M9.2,13.4 Q20,4.6 30.8,13.4" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>` },
+  wreath: { front: `<path d="M8.4,13.6 Q20,3 31.6,13.6" fill="none" stroke="var(--grass-dark)" stroke-width="1.6"/>`
+    + [[8.8, 11.4, -50], [16, 6.6, -12], [24, 6.6, 12], [31.2, 11.4, 50]].map(([x, y, r]) =>
+      `<ellipse cx="${x}" cy="${y}" rx="3" ry="1.4" transform="rotate(${r} ${x} ${y})" fill="var(--body-green)" ${L} stroke-width="0.8"/>`).join('')
+    + [[12.2, 9.2, '--body-butter'], [20, 4.8, '--body-rose'], [27.8, 9.2, '--body-sky']].map(([x, y, c]) =>
+      [0, 1, 2, 3, 4].map((k) => {
+        const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
+        return `<circle cx="${(x + Math.cos(a) * 2.5).toFixed(2)}" cy="${(y + Math.sin(a) * 2.5).toFixed(2)}" r="2.1" fill="var(${c})" ${L} stroke-width="0.8"/>`;
+      }).join('') + `<circle cx="${x}" cy="${y}" r="1.4" fill="var(--paper)" ${L} stroke-width="0.7"/>`).join('') },
+  wings: { back: wing(false) + wing(true) },
+  cape: {
+    back: `<path d="M11,29 C7,34 4,40 2.8,46.4 Q20,49.6 37.2,46.4 C36,40 33,34 29,29 Q20,32 11,29 Z" fill="var(--danger)" ${L}/>
+      <path d="M6.4,38 Q4.8,42 4.4,45.6 M33.6,38 Q35.2,42 35.6,45.6" fill="none" stroke="var(--paper)" stroke-width="0.8" opacity="0.6"/>`,
+    front: `<circle cx="15" cy="30.4" r="1.4" fill="var(--crown)" ${L} stroke-width="0.8"/><circle cx="25" cy="30.4" r="1.4" fill="var(--crown)" ${L} stroke-width="0.8"/>`,
+  },
+  balloon: { front: `<path d="M30.4,38.4 C33.6,33 32.2,25 34.6,17.4" fill="none" ${THIN} stroke-width="0.9"/>
+    <path d="${heart(34.6, 13, 9)}" fill="var(--danger)" ${L}/>
+    <path d="M32.2,10.6 q0.8,-1 1.8,-0.9" stroke="#fff" stroke-width="0.9" stroke-linecap="round" fill="none" opacity="0.8"/>
+    <path d="M34,17.6 l0.6,0.9 l0.6,-0.9 Z" fill="var(--danger)" ${L} stroke-width="0.7"/>` },
+  wand: { front: `<path d="M9.8,38.8 L4.8,30" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="${star(4.4, 27.2, 3.8, 1.7)}" fill="var(--crown)" ${L}/>
+    <circle cx="9.2" cy="24" r="0.7" fill="var(--crown)"/><circle cx="1.6" cy="22.8" r="0.5" fill="var(--crown)"/>` },
+};
+export const WEAR_ORDER = ['back', 'face', 'head', 'hand'];
+
 // view: 'full' (whole resident) or 'head' (zoomed on the face, for maker thumbnails)
-export function avatarSvg(rawAvatar, mood = null, { view = 'full' } = {}) {
+// worn: { slot: item } presents from friends, drawn over the chosen look.
+export function avatarSvg(rawAvatar, mood = null, { view = 'full', worn = {} } = {}) {
   const a = normalizeAvatar(rawAvatar);
   const skin = `var(--skin-${a.skin})`;
   const outfit = `var(--body-${a.body})`;
   const hc = `var(--hair-${a.hairColor})`;
   const hair = HAIR[a.hair];
   const acc = ACC[a.acc];
+  const items = WEAR_ORDER.map((slot) => WEAR[worn?.[slot]]).filter(Boolean);
+  const back = items.map((w) => w.back ?? '').join('');
+  const front = items.map((w) => w.front ?? '').join('');
   return `
 <svg viewBox="${view === 'head' ? '2 0 36 36' : '0 0 40 50'}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <ellipse cx="20" cy="47.5" rx="11" ry="2.4" fill="var(--ink)" opacity="0.13"/>
   <g filter="url(#li-sketch)">
+    ${back}
     ${hair.back.replaceAll('HC', hc)}
     <path d="M12 33 C11.5 27.5 28.5 27.2 28.2 33 L28.6 41.5 C28.8 46.6 11.4 46.8 11.6 41.5 Z" fill="${outfit}" ${L}/>
     ${PATTERN[a.pattern]}
@@ -133,8 +195,9 @@ export function avatarSvg(rawAvatar, mood = null, { view = 'full' } = {}) {
     <ellipse cx="13.2" cy="22" rx="2.1" ry="1.4" fill="var(--body-rose)" opacity="0.75"/>
     <ellipse cx="26.8" cy="22" rx="2.1" ry="1.4" fill="var(--body-rose)" opacity="0.75"/>
     ${hair.front.replaceAll('HC', hc)}
-    ${acc.face}
-    ${HATS[a.hat]}
+    ${worn?.face ? '' : acc.face}
+    ${worn?.head ? '' : HATS[a.hat]}
+    ${front}
   </g>
 </svg>`;
 }

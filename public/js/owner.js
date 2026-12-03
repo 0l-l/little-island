@@ -60,7 +60,7 @@ function renderCare() {
 
   const head = el('div', 'care-head');
   const pic = el('div', 'preview');
-  pic.innerHTML = avatarSvg(r.avatar, r.mood);
+  pic.innerHTML = avatarSvg(r.avatar, r.mood, { worn: r.worn });
   const info = el('div');
   info.append(el('h3', '', r.nickname), meterEl(r.mood, rules.moodMax, { label: t('mood') }));
   head.append(pic, info);
@@ -250,9 +250,11 @@ function renderResidents() {
     const li = el('li', 'resident-row');
     const top = el('div', 'resident-row-top');
     const pic = el('div', 'mini');
-    pic.innerHTML = avatarSvg(r.avatar, r.mood);
+    pic.innerHTML = avatarSvg(r.avatar, r.mood, { worn: r.worn });
     const info = el('div', 'grow');
-    info.append(el('strong', '', r.nickname), meterEl(r.mood, rules.moodMax, { label: t('mood') }));
+    info.append(el('strong', '', r.nickname));
+    if (r.inviteLabel && r.inviteLabel !== r.nickname) info.append(el('span', 'muted small invite-note', t('invite.sentTo', { label: r.inviteLabel })));
+    info.append(meterEl(r.mood, rules.moodMax, { label: t('mood') }));
     top.append(pic, info);
     const actions = el('div', 'actions');
     const play = el('button', 'chip primary', t('residents.play', { n: r.doneToday.length, total }));
@@ -275,8 +277,15 @@ async function renderInvites() {
   const { invites } = await api(`/api/islands/${islandId}/invites`, { islandId });
   const list = $('invite-list');
   list.replaceChildren();
-  for (const inv of invites) {
-    const li = el('li');
+  // Newest first, each with who it was meant for (if the owner wrote it down).
+  for (const inv of [...invites].reverse()) {
+    const li = el('li', 'invite-row');
+    const who = el('div', 'invite-who');
+    who.append(
+      el('strong', inv.label ? '' : 'muted', inv.label || t('invite.unnamed')),
+      el('span', 'muted small', t('invite.made', { time: fmtTime(inv.created_at) })),
+    );
+    li.append(who);
     const actions = el('span', 'actions');
     actions.append(
       copyButton(joinUrl(inv.code), t('copy')),
@@ -357,11 +366,13 @@ export function setupOwner(id, reloadIsland) {
 
   setupRename();
 
-  $('new-invite').addEventListener('click', async () => {
+  $('invite-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
     $('invite-error').textContent = '';
     $('new-invite').disabled = true;
     try {
-      await api(`/api/islands/${islandId}/invites`, { method: 'POST', islandId });
+      await api(`/api/islands/${islandId}/invites`, { method: 'POST', body: { label: $('invite-label').value }, islandId });
+      $('invite-label').value = '';
       await renderInvites();
     } catch (err) {
       $('invite-error').textContent = err.message;

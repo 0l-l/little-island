@@ -71,7 +71,7 @@ test('bad join data is rejected; messy data is cleaned; a message can be edited 
   assert.equal(otherBook.data.entries.length, 0);
 });
 
-test('a failed submit can be retried with the same invite link', async () => {
+test('a failed submit can be retried with the same invite link; invites can be named', async () => {
   const { id, owner, code } = await islandWithInvite(srv.api);
 
   const bad = await srv.api('POST', `/api/invites/${code}/accept`, { body: joinBody({ message: '' }) });
@@ -89,4 +89,19 @@ test('a failed submit can be retried with the same invite link', async () => {
 
   const view = await srv.api('GET', `/api/islands/${id}`, { token: owner });
   assert.deepEqual(view.data.residents.map((r) => r.nickname), ['Mochi']);
+
+  // The owner can note who a link is for; it shows in the pending list, stays on the
+  // resident after they move in, and only the owner sees it.
+  const made = await srv.api('POST', `/api/islands/${id}/invites`, { token: owner, body: { label: '  my   roommate ' } });
+  assert.equal(made.status, 201);
+  assert.equal(made.data.invite.label, 'my roommate');
+  const pending = await srv.api('GET', `/api/islands/${id}/invites`, { token: owner });
+  assert.deepEqual(pending.data.invites.map((i) => i.label), ['my roommate']);
+  assert.ok(!Number.isNaN(Date.parse(pending.data.invites[0].created_at)));
+  const joined = await srv.api('POST', `/api/invites/${made.data.invite.code}/accept`, { body: joinBody({ nickname: 'Rin' }) });
+  const ownerView = await srv.api('GET', `/api/islands/${id}`, { token: owner });
+  assert.equal(ownerView.data.residents.find((r) => r.nickname === 'Rin').inviteLabel, 'my roommate');
+  const rinView = await srv.api('GET', `/api/islands/${id}`, { token: joined.data.residentToken });
+  assert.ok(!JSON.stringify(rinView.data).includes('my roommate'), 'residents never see invite labels');
+  assert.equal((await srv.api('GET', `/api/islands/${id}/invites`, { token: joined.data.residentToken })).status, 403);
 });

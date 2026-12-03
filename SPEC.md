@@ -38,6 +38,8 @@ All numbers live in the `EDIT ME` block at the top of `server/rules.js`.
 | Island size | Level 1: 1600×1100 px · Level 2: 2200×1500 px (needs 5 friends + 500 coins) |
 | A “day” | Ends at midnight in the **owner’s time zone** (sent when the island is created). Older islands use `America/New_York` |
 | Birthday reminders | Within 7 days |
+| Resident wallet | Starts at 0. Each daily answer also gives **the resident** +10 coins |
+| Presents | Every wearable costs 10 coins (one answer = one present for a friend) |
 | Nudge cooldown / letter / answer / notice length | 60 min / 200 / 200 / 140 characters |
 
 Mood decay and energy regeneration need no timers: the database stores *(value, time set)* and the current value is computed when read.
@@ -52,6 +54,19 @@ Daily questions are in `server/tasks.js`: 40 small, random, friendship-flavored 
 - Residents can **edit** their message and signature any time (their card in the yearbook, or **Me → Edit my message**). An edited message shows “· edited” next to its time (`edited_at`, set only when an existing message changes) and keeps its place: cards are in move-in order. Residents who moved in before the guestbook existed get a “Sign the guestbook” prompt each visit (with “Later”) and a “!” on the dock button until they sign.
 - The owner does not sign their own guestbook, but can **heart** and **reply to** each message (one line, ≤ 140 characters) right on the card: a heart sticker appears in the corner and the reply shows as a dashed note labelled “Reply from {owner}”. Tap again to un-heart; saving an empty reply removes it. The resident sees both on their card, and their next **welcome-back** screen says “The owner hearted your guestbook message” / “The owner replied: …”.
 - **Comments:** everyone on the island (owner and residents) can comment under any written message, as often as they like (≤ 300 characters, `RULES.commentMaxLength`). Each comment shows the author’s head, name (an “Owner” tag for the owner), time and text; a long thread scrolls inside the card (`--comments-max`). Authors can delete their own comments; the owner can delete any. Residents’ new comments count toward the owner’s “new” guestbook badge. Comments go away when their author or the card’s resident moves out. Not printed in the PDF yearbook.
+
+## Presents between residents
+
+Tap another resident on the map: they wave and a **visit** panel opens with what they are wearing and a small shop. Each item shows that friend trying it on. One daily answer earns 10 coins, which buys one present. The friend gets a note next time (“Ann gave you wings!”) with a **Wear it** button, and keeps everything in **Me → My presents**, where a tap puts an item on or takes it off. Worn items show on the map for everyone, the owner too.
+
+| Item | Slot |
+| --- | --- |
+| heart shades | face |
+| crown · halo · bunny ears · flower crown | head (replaces the hat) |
+| wings · hero cape | back (behind the body) |
+| heart balloon · star wand | hand |
+
+One item per slot. Items and slots are in `server/rules.js` (`WEARABLES`); the drawings are in `public/js/avatar.js` (`WEAR`). The owner cannot send or wear presents; presents only go to friends on the same island, never to yourself, and a failed present costs nothing.
 
 ## Printable yearbook (PDF)
 
@@ -112,7 +127,7 @@ Drinks and gifts also appear on the resident’s **welcome-back screen**, next t
 ## Core flows
 
 1. **Create island** on `/` → `POST /api/islands { name, timeZone }` → owner token saved → `/i/:id`. The owner can rename it later with the pencil next to the name (`PATCH /api/islands/:id`); residents see the new name on their next refresh.
-2. **Invite**: Residents panel → “New invite link” → `/join/<code>`, copy or take back.
+2. **Invite**: Residents panel → optional “Who is it for?” note (≤ 30 characters, only the owner sees it) → “New invite link” → `/join/<code>`, copy or take back. Pending links are listed newest first with their note and creation time; after a friend moves in, their resident row keeps “invite: {note}” so the owner can tell who came from which link.
 3. **Move in**: friend opens the link → nickname, **birthday (required)**, look (4 tabs) → **guestbook message (required) + optional signature** → `POST /api/invites/:code/accept` → resident token saved → `/i/:id`. Reopening the link later (any device) → “Welcome back” → `POST /api/invites/:code/resume`.
 4. **Daily question** (resident, Today): answer → `POST /api/islands/:id/task` → owner +20 coins. The Today button has a dot until answered. Owner reads all answers in **Shares**, grouped by day.
 5. **Build** (owner): buy → appears on the map → optional move → each building’s panel as above.
@@ -163,9 +178,12 @@ JSON in and out. Calls that need an identity send `Authorization: Bearer <token>
 | POST | `/api/islands/:id/expand` | owner | – | `{ level, coins }`; not enough residents/coins or max `409` |
 | POST | `/api/islands/:id/visit` | resident | – | marks the welcome-back screen as seen |
 | POST | `/api/islands/:id/letters` | resident | `{ kind: note, body }` or `{ kind: nudge }` | `201 { myLetters, nudgeAvailableAt }`; nudge too soon `429` |
+| POST | `/api/islands/:id/presents` | resident | `{ to, item }` | `201 { wallet }`; no coins / self / owner / unknown item `409`; other island `404` |
+| POST | `/api/islands/:id/presents/seen` | resident | – | the present note was shown |
+| POST | `/api/islands/:id/wear` | resident | `{ slot, item \| null }` | `{ worn }`; not owned / wrong slot `409` |
 | GET | `/api/islands/:id/letters` | owner | – | `{ letters, unread }` |
 | POST | `/api/islands/:id/letters/read` | owner | – | `{ ok }` |
-| GET/POST/DELETE | `/api/islands/:id/invites[/:code]` | owner | – | list / create / take back |
+| GET/POST/DELETE | `/api/islands/:id/invites[/:code]` | owner | POST: `{ label? }` | list (`code, label, created_at`) / create / take back |
 | GET | `/api/invites/:code` | – | – | `{ state: open\|used, island, resident }`; dead `410` |
 | POST | `/api/invites/:code/accept` | – | `{ nickname, birthday, avatar, message, signature? }` | `201 { islandId, resident, residentToken }` |
 | POST | `/api/invites/:code/resume` | – | – | `{ islandId, resident, residentToken }` |
@@ -176,11 +194,11 @@ Errors: `{ error: "<message in the request language>", code: "<key>" }`.
 
 - Everyone: `island`, `role`, `me`, `level`, `world {w,h}`, `day { today, timeZone, endsAt }`, `residents` (each with `avatar`, `mood`, `birthday`, `daysToBirthday`, `signed`), `buildings [{ kind, x, y, state }]`, `notices`, and the catalog: `careKinds`, `buildingKinds`, `cafe`, `gifts`, `garden`, `rules`.
 - Owner adds: `coins`, `energy {value,max,nextPointAt}`, `unread`, `guestbookNew`, `answersToday`, `friendCount`, and per friend `link`, `doneToday`, `drinkToday`, `giftToday`, `nearBirthday`.
-- Resident adds: `myLink`, `welcome { cares, treats }`, `ownerResponse { reply, heart, newReply, newHeart, reply_at }`, `recentCares`, `recentTreats`, `myLetters`, `nudgeAvailableAt`, `task { prompt{id,en,zh}, answer }`, `wateredToday`.
+- Resident adds: `myLink`, `welcome { cares, treats }`, `ownerResponse { reply, heart, newReply, newHeart, reply_at }`, `recentCares`, `recentTreats`, `myLetters`, `nudgeAvailableAt`, `task { prompt{id,en,zh}, answer }`, `wateredToday`, `wallet`, `inventory [{ item, n, at }]`, `newPresents [{ id, item, from, at }]`. Every resident in `residents` also has `worn { slot: item }`.
 
 ## Data model
 
-SQLite schema version is in `PRAGMA user_version` (now **8**). New databases start from the v2 schema and run every migration, so there is one path to the current schema; existing data is kept (`server/db.js`).
+SQLite schema version is in `PRAGMA user_version` (now **13**). New databases start from the v2 schema and run every migration, so there is one path to the current schema; existing data is kept (`server/db.js`).
 
 ```sql
 islands (id PK, name, owner_token_hash, created_at,
@@ -201,6 +219,8 @@ task_answers (id, island_id, resident_id, day, prompt_id, body, created_at; UNIQ
 notices (id, island_id, body, created_at)
 treats (id, island_id, resident_id, kind drink|gift, item, mood_gain, day, created_at; UNIQUE resident_id+kind+day)
 garden_waterings (island_id, resident_id, day; PK resident_id+day)
+presents (id PK, island_id, to_id → residents, from_id → residents, item, created_at, seen_at)  -- v13
+-- v13 also adds residents.wallet (coins) and residents.worn (JSON { slot: item })
 ```
 
 Money and once-a-day rules run inside transactions in `db.js`, so double taps cannot spend twice. Residents who moved in before v6 have no birthday until they add one in **Birthdays**; residents from before v7 are prompted to sign the guestbook. Guestbook timestamps use millisecond precision so “new since last opened” is exact.
@@ -229,6 +249,7 @@ little-island/
 │       ├── buildings.js  # building art, edit-mode dragging, building panels
 │       ├── owner.js      # owner panels: care, mail, shares, build, residents
 │       ├── resident.js   # resident panels: welcome back, today, mood, letters, link
+│       ├── presents.js   # visit a friend, present shop, my wardrobe, "you got a present" note
 │       ├── birthdays.js  # birthday list, banner, reminders, edit
 │       ├── guestbook.js  # guestbook board on the map, yearbook view, write/edit message
 │       ├── signature.js  # drawing pad for signatures

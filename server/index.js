@@ -6,7 +6,7 @@ import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db.js';
 import {
-  RULES, CARE_KINDS, BUILDINGS, CAFE, GIFTS, GARDEN,
+  RULES, CARE_KINDS, BUILDINGS, CAFE, GIFTS, GARDEN, WEARABLES, WEAR_SLOTS,
   sqlTimeMs, validTimeZone, validBirthday, dayEndsAt, daysUntilBirthday, nearBirthday,
 } from './rules.js';
 import { promptFor, promptById } from './tasks.js';
@@ -50,7 +50,7 @@ class HttpError extends Error {
 }
 // Turn a db result { error, vars } into an HttpError.
 function check(result, status = 409) {
-  if (result?.error) throw new HttpError(status, result.error, result.vars);
+  if (result?.error) throw new HttpError(result.status ?? status, result.error, result.vars);
   return result;
 }
 
@@ -165,6 +165,8 @@ const CATALOG = {
   cafe: CAFE,
   gifts: GIFTS,
   garden: GARDEN,
+  wearables: WEARABLES,
+  wearSlots: WEAR_SLOTS,
   rules: {
     moodMax: RULES.moodMax, careBonus: RULES.careBonus, taskReward: RULES.taskReward,
     expandCost: RULES.expandCost, expandResidents: RULES.expandResidents, maxLevel: RULES.levels.length,
@@ -172,6 +174,7 @@ const CATALOG = {
     noticeMaxLength: RULES.noticeMaxLength, birthdayRemindDays: RULES.birthdayRemindDays,
     messageMaxLength: RULES.messageMaxLength, replyMaxLength: RULES.replyMaxLength,
     commentMaxLength: RULES.commentMaxLength,
+    taskGiftCoins: RULES.taskGiftCoins, presentPrice: RULES.presentPrice,
   },
 };
 
@@ -200,10 +203,12 @@ function islandView(island, who) {
 
   if (who.role === 'owner') {
     const links = db.residentLinks(island.id);
+    const labels = db.inviteLabels(island.id);
     const treats = db.treatsToday(island);
     base.residents = residents.map((r) => r.is_owner ? r : {
       ...r,
       link: links[r.id] ?? null,
+      inviteLabel: labels[r.id] ?? null,
       doneToday: db.doneToday(island, r.id),
       drinkToday: treats.some((t) => t.resident_id === r.id && t.kind === 'drink'),
       giftToday: treats.some((t) => t.resident_id === r.id && t.kind === 'gift'),
@@ -239,6 +244,9 @@ function islandView(island, who) {
       answer: answer ? { body: answer.body, at: iso(answer.created_at) } : null,
     },
     wateredToday: db.wateredToday(island, rid),
+    wallet: db.wallet(rid),
+    inventory: db.inventory(rid).map((i) => ({ item: i.item, n: i.n, at: iso(i.last_at) })),
+    newPresents: db.unseenPresents(rid).map((p) => ({ id: p.id, item: p.item, from: p.from_name, at: iso(p.created_at) })),
   };
 }
 
@@ -450,6 +458,32 @@ const routes = [
     sendJson(res, 201, { ok: true });
   }],
 
+  // A resident buys a wearable present for another resident.
+  ['POST', /^\/api\/islands\/([\w-]+)\/presents$/, async (req, res, id) => {
+    const island = loadIsland(id);
+    const rid = requireResident(req, island);
+    const body = await readJson(req);
+    const result = check(db.givePresent(newId(8), island, rid, String(body.to ?? ''), String(body.item ?? '')));
+    sendJson(res, 201, result);
+  }],
+
+  // The resident has seen the "you got a present" notes.
+  ['POST', /^\/api\/islands\/([\w-]+)\/presents\/seen$/, (req, res, id) => {
+    const island = loadIsland(id);
+    db.markPresentsSeen(requireResident(req, island));
+    sendJson(res, 200, { ok: true });
+  }],
+
+  // Put on or take off a present ({ slot, item } or { slot, item: null }).
+  ['POST', /^\/api\/islands\/([\w-]+)\/wear$/, async (req, res, id) => {
+    const island = loadIsland(id);
+    const rid = requireResident(req, island);
+    const body = await readJson(req);
+    const slot = String(body.slot ?? '');
+    if (!WEAR_SLOTS.includes(slot)) throw new HttpError(400, 'presentUnknown');
+    sendJson(res, 200, check(db.wear(rid, slot, body.item ? String(body.item) : null)));
+  }],
+
   // Owner reads the answers ("Today's shares").
   ['GET', /^\/api\/islands\/([\w-]+)\/answers$/, (req, res, id) => {
     const island = loadIsland(id);
@@ -545,13 +579,15 @@ const routes = [
   ['GET', /^\/api\/islands\/([\w-]+)\/invites$/, (req, res, id) => {
     const island = loadIsland(id);
     requireOwner(req, island);
-    sendJson(res, 200, { invites: db.listPendingInvites(island.id) });
+    sendJson(res, 200, { invites: db.listPendingInvites(island.id).map((i) => ({ ...i, created_at: iso(i.created_at) })) });
   }],
-  ['POST', /^\/api\/islands\/([\w-]+)\/invites$/, (req, res, id) => {
+  // Optional label: who the owner is sending this link to (only the owner sees it).
+  ['POST', /^\/api\/islands\/([\w-]+)\/invites$/, async (req, res, id) => {
     const island = loadIsland(id);
     requireOwner(req, island);
     if (db.listPendingInvites(island.id).length >= 20) throw new HttpError(400, 'tooManyInvites');
-    sendJson(res, 201, { invite: db.createInvite(newId(9), island.id) });
+    const label = cleanText((await readJson(req)).label, 30) || null;
+    sendJson(res, 201, { invite: db.createInvite(newId(9), island.id, label) });
   }],
   ['DELETE', /^\/api\/islands\/([\w-]+)\/invites\/([\w-]+)$/, (req, res, id, code) => {
     const island = loadIsland(id);

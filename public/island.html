@@ -23,6 +23,19 @@
     </div>
   </div>
 
+  <!-- ===== A friend sent me a present ===== -->
+  <div class="overlay" id="present-note" hidden>
+    <div class="sheet paper" role="dialog" aria-modal="true" aria-labelledby="present-title">
+      <div class="welcome-avatar" id="present-avatar"></div>
+      <h1 id="present-title"></h1>
+      <ul class="list" id="present-list"></ul>
+      <div class="btn-row">
+        <button class="btn" id="present-wear" type="button" data-i18n="present.wearIt"></button>
+        <button class="btn secondary" id="present-later" type="button" data-i18n="present.later"></button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== Guestbook: the yearbook ===== -->
   <div class="overlay yearbook" id="yearbook" hidden>
     <div class="yb-book paper" role="dialog" aria-modal="true" aria-labelledby="yb-title">
@@ -169,7 +182,13 @@
           </div>
           <h3 data-i18n="invite.title"></h3>
           <p class="muted small" data-i18n="invite.about"></p>
-          <button class="btn" id="new-invite" type="button" data-i18n="invite.new"></button>
+          <form id="invite-form" class="invite-form">
+            <label for="invite-label" data-i18n="invite.forLabel"></label>
+            <div class="form-foot">
+              <input type="text" id="invite-label" maxlength="30" autocomplete="off" data-i18n-placeholder="invite.forPlaceholder" />
+              <button class="btn" id="new-invite" type="submit" data-i18n="invite.new"></button>
+            </div>
+          </form>
           <p class="error" id="invite-error" role="alert"></p>
           <ul class="list" id="invite-list"></ul>
           <h3 data-i18n="residents.title"></h3>
@@ -227,6 +246,26 @@
             <p class="letter-body answer" id="task-answer"></p>
             <p class="status-msg" id="task-thanks"></p>
           </div>
+          <p class="note" id="task-wallet-note"></p>
+        </section>
+
+        <section data-panel="visit">
+          <div class="care-head">
+            <div class="preview" id="visit-avatar"></div>
+            <div>
+              <h3 id="visit-name"></h3>
+              <p class="muted small" id="visit-wearing"></p>
+            </div>
+          </div>
+          <div id="visit-shop">
+            <h3 data-i18n="present.shopTitle"></h3>
+            <p class="muted small" id="visit-wallet"></p>
+            <div class="wear-grid" id="visit-items" role="radiogroup"></div>
+            <button class="btn" id="visit-send" type="button"></button>
+            <p class="error" id="visit-error" role="alert"></p>
+            <button class="chip" id="visit-earn" type="button" data-i18n="present.earn" hidden></button>
+          </div>
+          <p class="note" id="visit-owner-note" hidden data-i18n="present.ownerNote"></p>
         </section>
 
         <!-- Resident: my mood -->
@@ -269,6 +308,10 @@
               <button class="chip primary" id="me-edit-look" type="button" data-i18n="look.editMine"></button>
             </div>
           </div>
+          <h3 data-i18n="present.wardrobe"></h3>
+          <p class="muted small" id="me-wallet"></p>
+          <div class="wear-grid" id="me-wardrobe"></div>
+          <p class="note" id="me-wardrobe-empty" data-i18n="present.wardrobeEmpty"></p>
           <h3 data-i18n="me.guestbook"></h3>
           <p class="muted" id="me-sign-state"></p>
           <button class="btn secondary" id="me-edit-message" type="button"></button>

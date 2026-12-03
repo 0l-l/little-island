@@ -114,7 +114,7 @@ const EN = {
   'residents.play': 'Play · today {n}/{total}', 'residents.copyLink': 'Copy their link',
   'residents.remove': 'Move out', 'residents.removeConfirm': 'Sure?',
   'invite.title': 'Invite a friend', 'invite.about': 'Each invite link lets one friend move in. After that it becomes their personal link.',
-  'invite.new': 'New invite link', 'invite.revoke': 'Take back', 'invite.revokeConfirm': 'Sure?',
+  'invite.new': 'New invite link', 'invite.forLabel': 'Who is it for? (optional, only you see this)', 'invite.forPlaceholder': 'e.g. Mochi, my roommate', 'invite.unnamed': 'No name', 'invite.made': 'made {time}', 'invite.sentTo': 'invite: {label}', 'invite.revoke': 'Take back', 'invite.revokeConfirm': 'Sure?',
   'movein.title': 'Move in yourself', 'movein.about': 'Make your own resident and live with your friends.', 'movein.btn': 'Move in',
 
   // birthdays
@@ -124,6 +124,17 @@ const EN = {
   'bday.banner': "Today is {names}'s birthday!", 'bday.sendGift': 'Send a gift', 'bday.mine': 'My birthday', 'bday.saved': 'Saved.',
 
   // resident: task
+  'present.wearIt': 'Wear it', 'present.later': 'Later', 'present.title': '{from} gave you {item}!',
+  'present.titleMany': 'You got {n} presents!', 'present.from': 'from {from}', 'present.someone': 'a friend',
+  'present.shopTitle': 'Send a present', 'present.wallet': 'You have {coins} coins. Each present costs {price}.',
+  'present.send': 'Give {item} · {price} coins', 'present.pick': 'Pick a present', 'present.sent': 'Sent! {name} will see it next time.',
+  'present.earn': "Answer today's question", 'present.ownerNote': 'The owner does not wear presents. Tap a friend to send them one.',
+  'present.wearing': 'Wearing: {items}', 'present.wearingNone': 'Not wearing any presents yet.',
+  'present.wardrobe': 'My presents', 'present.wardrobeEmpty': 'Presents from friends show up here. Tap one to wear it.',
+  'present.on': 'wearing', 'present.taskNote': 'Each answer also gives you {coins} coins to buy a friend a present.',
+  'present.myWallet': 'Wallet: {coins} coins', 'present.times': '×{n}', 'tap.visit': '{name}: tap to visit and send a present',
+  'wear.sunglasses': 'heart shades', 'wear.crown': 'a crown', 'wear.halo': 'a halo', 'wear.bunny': 'bunny ears',
+  'wear.wreath': 'a flower crown', 'wear.wings': 'wings', 'wear.cape': 'a hero cape', 'wear.balloon': 'a heart balloon', 'wear.wand': 'a star wand',
   'task.title': "Today's question", 'task.label': 'Your answer', 'task.placeholder': 'Write your answer…', 'task.send': 'Send',
   'task.reset': 'A new question in {time}.', 'task.thanks': 'Thanks! Your answer earned the owner {coins} coins.',
 
@@ -297,7 +308,7 @@ const ZH = {
   'residents.play': '陪他玩 · 今天 {n}/{total}', 'residents.copyLink': '复制专属链接',
   'residents.remove': '请搬走', 'residents.removeConfirm': '确定？',
   'invite.title': '邀请朋友', 'invite.about': '每个邀请链接只能让一位朋友搬进来，用过之后会变成他的专属链接。',
-  'invite.new': '生成邀请链接', 'invite.revoke': '收回', 'invite.revokeConfirm': '确定？',
+  'invite.new': '生成邀请链接', 'invite.forLabel': '发给谁？（选填，只有你看得到）', 'invite.forPlaceholder': '比如：小林、室友', 'invite.unnamed': '未命名', 'invite.made': '{time} 生成', 'invite.sentTo': '邀请备注：{label}', 'invite.revoke': '收回', 'invite.revokeConfirm': '确定？',
   'movein.title': '你也搬进来', 'movein.about': '捏一个自己的小人，和朋友们住在一起。', 'movein.btn': '搬进来',
 
   'rename.aria': '给小岛改名', 'rename.title': '给小岛改名', 'rename.label': '小岛名字', 'rename.about': '最多 30 个字。岛上每个人都会看到新名字。', 'rename.save': '保存名字', 'rename.saved': '已改名为「{name}」。',
@@ -305,6 +316,17 @@ const ZH = {
   'bday.none': '还没有生日信息。', 'bday.today': '就是今天！', 'bday.tomorrow': '明天', 'bday.inDays': '还有 {n} 天', 'bday.turns': '满 {n} 岁',
   'bday.banner': '今天是 {names} 的生日！', 'bday.sendGift': '送份礼物', 'bday.mine': '我的生日', 'bday.saved': '保存好了。',
 
+  'present.wearIt': '戴上', 'present.later': '等会儿', 'present.title': '{from} 送了你{item}！',
+  'present.titleMany': '你收到了 {n} 份礼物！', 'present.from': '来自 {from}', 'present.someone': '一位朋友',
+  'present.shopTitle': '送一份礼物', 'present.wallet': '你有 {coins} 金币，每份礼物 {price} 金币。',
+  'present.send': '送出{item} · {price} 金币', 'present.pick': '选一份礼物', 'present.sent': '送到啦！{name} 下次上岛会看到。',
+  'present.earn': '去回答今日问题', 'present.ownerNote': '岛主不戴礼物，点一位朋友给他送吧。',
+  'present.wearing': '正戴着：{items}', 'present.wearingNone': '还没有戴礼物。',
+  'present.wardrobe': '我的礼物', 'present.wardrobeEmpty': '朋友送你的礼物会出现在这里，点一下就能戴上。',
+  'present.on': '戴着', 'present.taskNote': '每回答一次，你也会得到 {coins} 金币，可以给朋友买一份礼物。',
+  'present.myWallet': '钱包：{coins} 金币', 'present.times': '×{n}', 'tap.visit': '{name}：点一下串门、送礼物',
+  'wear.sunglasses': '爱心墨镜', 'wear.crown': '王冠', 'wear.halo': '光环', 'wear.bunny': '兔耳朵',
+  'wear.wreath': '花环', 'wear.wings': '翅膀', 'wear.cape': '英雄披风', 'wear.balloon': '爱心气球', 'wear.wand': '星星魔杖',
   'task.title': '今日问题', 'task.label': '你的回答', 'task.placeholder': '写下你的回答…', 'task.send': '提交',
   'task.reset': '{time} 后换新问题。', 'task.thanks': '谢谢！你的回答帮岛主赚了 {coins} 金币。',
 

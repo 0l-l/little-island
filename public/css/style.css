@@ -99,6 +99,7 @@
   --cheer-ms: 700ms;       /* little hop when mood goes up */
   --note-max: 16rem;       /* guestbook card: taller messages scroll inside the card */
   --comments-max: 14rem;   /* guestbook card: a long comment thread scrolls too */
+  --wear-tile: 92px;       /* present shop / wardrobe: width of one try-on tile */
   --sleep-ms: 9000ms;      /* how long a resident naps at night */
   --heart-ms: 1400ms;      /* heart floating up after care */
   --panel-ms: 240ms;       /* panel slide */
@@ -229,6 +230,15 @@ input[type="text"]:focus, textarea:focus { outline: 3px solid var(--body-butter)
 .list li:first-child { background: none; }
 .list a { color: var(--ink); font-weight: 700; }
 .list code { font-size: 0.85rem; color: var(--ink-soft); overflow-wrap: anywhere; flex: 1 1 200px; }
+.invite-form { margin: 12px 0 4px; }
+.invite-form label { display: block; font-weight: 700; margin-bottom: 8px; }
+.invite-form .form-foot { display: flex; gap: 10px; flex-wrap: wrap; }
+.invite-form input { flex: 1 1 180px; min-width: 0; }
+.invite-form .btn { margin-top: 0; }
+.list li.invite-row { display: grid; gap: 6px; justify-content: stretch; }
+.invite-who { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.invite-who strong { font: 1.2rem var(--font-display); }
+.invite-note { display: block; margin: 2px 0 4px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Avatar maker ---------- */
@@ -847,6 +857,48 @@ input[type="date"]:focus { outline: 3px solid var(--body-butter); outline-offset
   }
   .panel-body { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
 }
+
+/* ---------- Presents: shop & wardrobe ---------- */
+.wear-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--wear-tile), 1fr));
+  gap: 10px;
+  margin: 10px 0 16px;
+}
+.wear-item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 6px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.wear-item svg { width: 64px; height: auto; display: block; overflow: visible; }
+.wear-item .wear-label { font-size: 0.8rem; line-height: 1.3; text-align: center; }
+.wear-item[aria-pressed="true"], .wear-item[aria-checked="true"] {
+  border-color: var(--ink);
+  background: var(--body-butter);
+  box-shadow: 0 2px 0 var(--shadow);
+}
+.wear-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.7rem;
+}
+#visit-send { width: 100%; }
+#visit-earn { margin-top: 8px; }
+#present-note .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+#present-list:empty { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .resident { transition-duration: 0ms; }

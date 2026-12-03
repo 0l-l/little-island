@@ -328,7 +328,7 @@ function residentEl(entry) {
   const r = entry.data;
   const node = el('button', 'resident');
   node.type = 'button';
-  node.innerHTML = avatarSvg(r.avatar, r.mood);
+  node.innerHTML = avatarSvg(r.avatar, r.mood, { worn: r.worn });
   node.append(el('span', 'name'));
   node.addEventListener('click', () => {
     setAction(entry, 'wave');
@@ -367,14 +367,16 @@ export function syncStage(residents, me, { nameOf, tapLabel }) {
   for (const r of residents) {
     let entry = residentEls.get(r.id);
     if (!entry) {
-      entry = { data: r, mood: r.mood };
+      entry = { data: r, mood: r.mood, worn: JSON.stringify(r.worn ?? {}) };
       entry.el = residentEl(entry);
       box.append(entry.el);
       residentEls.set(r.id, entry);
-    } else if (entry.mood !== r.mood) {
-      const wentUp = r.mood > entry.mood;
-      entry.el.querySelector('svg').outerHTML = avatarSvg(r.avatar, r.mood);
+    } else if (entry.mood !== r.mood || entry.worn !== JSON.stringify(r.worn ?? {})) {
+      // Redraw when the mood changes or someone puts on / takes off a present.
+      const wentUp = entry.mood != null && r.mood > entry.mood;
+      entry.el.querySelector('svg').outerHTML = avatarSvg(r.avatar, r.mood, { worn: r.worn });
       entry.mood = r.mood;
+      entry.worn = JSON.stringify(r.worn ?? {});
       if (wentUp) popHeart(r.id);
     }
     entry.data = r;

@@ -43,7 +43,27 @@ export const RULES = {
 
   // Birthdays: reminders start this many days before
   birthdayRemindDays: 7,
+
+  // Residents' own wallet: answering the daily question pays for one present.
+  taskGiftCoins: 10,        // coins a resident earns per daily question answered
+  presentPrice: 10,         // every wearable present costs this much
 };
+
+// Wearable presents residents buy for each other. One item per slot is worn.
+// Keys are stored in the database; names live in the front-end translations;
+// the drawings are in public/js/avatar.js (WEAR).
+export const WEARABLES = {
+  sunglasses: { slot: 'face' },
+  crown:      { slot: 'head' },
+  halo:       { slot: 'head' },
+  bunny:      { slot: 'head' },
+  wreath:     { slot: 'head' },
+  wings:      { slot: 'back' },
+  cape:       { slot: 'back' },
+  balloon:    { slot: 'hand' },
+  wand:       { slot: 'hand' },
+};
+export const WEAR_SLOTS = ['head', 'face', 'back', 'hand'];
 
 // Kinds of care. Each costs owner energy and can be given to each resident once per day.
 // Keys are stored in the database; names live in the front-end translations.

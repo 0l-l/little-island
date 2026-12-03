@@ -9,6 +9,7 @@ import { setupMailbox, onResidentTap } from './stage.js';
 import { renderBuildings, openBuilding, renderBuildingPanel } from './buildings.js';
 import { renderBirthdays, renderBirthdayBanner, setupBirthdays, birthdayBadge } from './birthdays.js';
 import { openLook } from './look.js';
+import { setupPresents, renderPresents, openVisit } from './presents.js';
 import { setupGuestbookBoard, renderGuestbookBoard, openYearbook, openSign, setupGuestbook } from './guestbook.js';
 
 let islandId;
@@ -39,7 +40,7 @@ export function showWelcome(s) {
 
   const me = s.residents.find((r) => r.id === s.me);
   const gain = items.reduce((sum, i) => sum + i.gain, 0);
-  $('welcome-avatar').innerHTML = avatarSvg(me.avatar, me.mood);
+  $('welcome-avatar').innerHTML = avatarSvg(me.avatar, me.mood, { worn: me.worn });
   $('welcome-title').textContent = t('welcome.title', { name: me.nickname });
   const careCount = items.filter((i) => i.gain > 0).length;
   $('welcome-text').textContent = careCount === 0 ? t('welcome.textResponse')
@@ -60,6 +61,7 @@ export function showWelcome(s) {
     $('welcome').hidden = true;
     await api(`/api/islands/${islandId}/visit`, { method: 'POST', islandId }).catch(() => {});
     promptToSign();
+    renderPresents();   // a present note waits until the welcome screen is closed
   };
 }
 
@@ -93,7 +95,7 @@ function renderMood() {
   $('hud-meter').replaceChildren(meterEl(me.mood, state.rules.moodMax, { label: t('myMood') }));
   $('my-mood-meter').replaceChildren(meterEl(me.mood, state.rules.moodMax, { label: t('mood') }));
   $('my-mood-text').textContent = t(`moodText.${moodLevel(me.mood)}`);
-  $('my-mood-avatar').innerHTML = avatarSvg(me.avatar, me.mood);
+  $('my-mood-avatar').innerHTML = avatarSvg(me.avatar, me.mood, { worn: me.worn });
   const list = $('care-list');
   list.replaceChildren();
   if (!state.recentCares.length) list.append(el('li', 'muted', t('mood.noCares')));
@@ -152,7 +154,7 @@ function renderMyLink(code) {
 // ---------- Me panel ----------
 function renderMe() {
   const me = myself();
-  $('me-avatar').innerHTML = avatarSvg(me.avatar, me.mood);
+  $('me-avatar').innerHTML = avatarSvg(me.avatar, me.mood, { worn: me.worn });
   $('me-name').textContent = me.nickname;
   $('me-sign-state').textContent = me.signed ? t('me.signed') : t('me.notSigned');
   $('me-edit-message').textContent = me.signed ? t('me.editMessage') : t('gb.signNow');
@@ -194,7 +196,8 @@ export function setupResident(id, s, reloadIsland) {
   setupGuestbook(ctx());
   $('me-edit-look').addEventListener('click', openLook);
   $('me-edit-message').addEventListener('click', () => openSign(ctx()));
-  onResidentTap((r) => { if (r.id === state.me) openMood(); });
+  onResidentTap((r) => { if (r.id === state.me) openMood(); else openVisit(r); });
+  setupPresents(ctx, () => openPanel('task', t('task.title')));
   setupBirthdays(ctx());
 
   $('task-form').addEventListener('submit', async (e) => {
@@ -248,6 +251,7 @@ export function renderResident(next) {
   renderGuestbookBoard(state);
   renderMe();
   renderTask();
+  renderPresents();
   renderMood();
   renderMyLetters(state.myLetters);
   renderMyLink(state.myLink);
@@ -261,5 +265,5 @@ export function renderResident(next) {
 
 export const residentLabels = (me) => ({
   nameOf: (r) => (r.is_owner ? t('ownerTag', { name: r.nickname }) : r.nickname),
-  tapLabel: (r) => (r.id === me ? t('tap.me', { name: r.nickname }) : t('tap.wave', { name: r.nickname })),
+  tapLabel: (r) => (r.id === me ? t('tap.me', { name: r.nickname }) : (r.is_owner ? t('tap.wave', { name: r.nickname }) : t('tap.visit', { name: r.nickname }))),
 });
