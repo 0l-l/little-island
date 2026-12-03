@@ -236,6 +236,6 @@ export function renderResident(next) {
 }
 
 export const residentLabels = (me) => ({
-  nameOf: (r) => (r.is_owner ? t('ownerTag', { name: r.nickname }) : r.nickname),
+  nameOf: (r) => r.nickname,   // the owner's avatar is just their name, like everyone else
   tapLabel: (r) => (r.id === me ? t('tap.me', { name: r.nickname }) : (r.is_owner ? t('tap.wave', { name: r.nickname }) : t('tap.visit', { name: r.nickname }))),
 });

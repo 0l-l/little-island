@@ -461,6 +461,6 @@ export function pollOwner() {
 }
 
 export const ownerLabels = {
-  nameOf: (r) => (r.is_owner ? t('ownerTag', { name: r.nickname }) : r.nickname),
+  nameOf: (r) => r.nickname,   // the owner's avatar is just their name, like everyone else
   tapLabel: (r) => (r.is_owner ? t('tap.me', { name: r.nickname }) : t('tap.play', { name: r.nickname })),
 };
