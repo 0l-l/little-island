@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Little Island</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=ZCOOL+KuaiLe&family=Nunito:wght@400;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="game">
+  <!-- ===== Welcome-back screen (resident) ===== -->
+  <div class="overlay" id="welcome" hidden>
+    <div class="sheet paper" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+      <div class="welcome-avatar" id="welcome-avatar"></div>
+      <h1 id="welcome-title"></h1>
+      <p class="muted" id="welcome-text"></p>
+      <div id="welcome-meter"></div>
+      <ul class="list" id="welcome-list"></ul>
+      <button class="btn" id="welcome-enter" type="button"></button>
+    </div>
+  </div>
+
+  <!-- ===== Guestbook: the yearbook ===== -->
+  <div class="overlay yearbook" id="yearbook" hidden>
+    <div class="yb-book paper" role="dialog" aria-modal="true" aria-labelledby="yb-title">
+      <header class="yb-top">
+        <div>
+          <h1 id="yb-title"></h1>
+          <p class="muted" id="yb-sub"></p>
+          <p class="yb-count" id="yb-count"></p>
+        </div>
+        <div class="yb-actions">
+        <a class="chip primary" id="yb-export" target="_blank" rel="noopener" data-i18n="gb.export"></a>
+        <button class="icon-btn" id="yb-close" type="button" data-i18n-aria="close">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+        </div>
+      </header>
+      <div class="yb-grid" id="yb-grid"></div>
+    </div>
+  </div>
+
+  <!-- ===== Guestbook: write / edit my message ===== -->
+  <div class="overlay" id="sign-sheet" hidden>
+    <div class="sheet paper sign" role="dialog" aria-modal="true" aria-labelledby="sign-title">
+      <div class="welcome-avatar" id="sign-avatar"></div>
+      <h2 id="sign-title"></h2>
+      <p class="muted" id="sign-intro"></p>
+      <form id="sign-form">
+        <label for="sign-text" class="sr-only" data-i18n="gb.messageLabel"></label>
+        <textarea id="sign-text" rows="4" required data-i18n-placeholder="gb.placeholder"></textarea>
+        <p class="muted small right" id="sign-count"></p>
+        <p class="group-label" data-i18n="sig.label"></p>
+        <div id="sign-pad"></div>
+        <p class="error" id="sign-error" role="alert"></p>
+        <div class="sign-actions">
+          <button class="btn secondary" id="sign-later" type="button" data-i18n="gb.later" hidden></button>
+          <button class="btn secondary" id="sign-cancel" type="button" data-i18n="cancel"></button>
+          <button class="btn" type="submit" data-i18n="gb.save"></button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== No access ===== -->
+  <main class="page" id="locked" hidden>
+    <section class="card paper">
+      <h1 id="locked-title"></h1>
+      <p class="muted" id="locked-text"></p>
+      <a class="btn secondary" href="/" data-i18n="backHome"></a>
+    </section>
+  </main>
+
+  <!-- ===== The game ===== -->
+  <div id="world" hidden>
+    <div class="stage" id="stage">
+      <div class="world-map" id="world-map">
+        <svg class="land" id="land" aria-hidden="true"></svg>
+        <div class="island-box" id="island-box">
+          <p class="empty-hint" id="empty-hint" hidden data-i18n="emptyIsland"></p>
+        </div>
+        <div class="sky-tint" aria-hidden="true"></div>
+        <div class="lights" id="lights" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <header class="hud">
+      <a class="icon-btn paper" id="home-btn" href="/" data-i18n-aria="backHome"></a>
+      <div class="hud-title paper">
+        <h1 id="island-name"></h1>
+        <span class="role-badge" id="role-badge"></span>
+      </div>
+      <button class="icon-btn paper lang-btn" id="lang-btn" type="button"></button>
+      <div class="hud-stats">
+        <div class="hud-meter paper" id="hud-meter"></div>
+        <span class="hud-chip paper" id="hud-coins" hidden></span>
+        <span class="hud-chip paper" id="hud-clock"></span>
+      </div>
+    </header>
+
+    <div class="bday-banner paper" id="bday-banner" role="status" hidden></div>
+
+    <p class="hint" id="hint"></p>
+    <nav class="dock paper" id="dock" data-i18n-aria="dock.label"></nav>
+
+    <!-- ===== Slide-out panel: one section visible at a time ===== -->
+    <div class="panel-backdrop" id="panel-backdrop" hidden></div>
+    <aside class="panel paper" id="panel" hidden aria-labelledby="panel-title">
+      <header class="panel-head">
+        <h2 id="panel-title"></h2>
+        <button class="icon-btn" id="panel-close" type="button" data-i18n-aria="close">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </header>
+      <div class="panel-body">
+
+        <!-- Any building -->
+        <section data-panel="building">
+          <div id="building-body"></div>
+          <p class="status-msg" id="building-msg" role="status"></p>
+        </section>
+
+        <!-- Owner: play with a resident -->
+        <section data-panel="care">
+          <div id="care-body"></div>
+          <p class="status-msg" id="care-msg" role="status"></p>
+        </section>
+
+        <!-- Owner: mailbox -->
+        <section data-panel="mail">
+          <p class="muted" data-i18n="mail.about"></p>
+          <ul class="list" id="letter-list"></ul>
+        </section>
+
+        <!-- Owner: today's shares -->
+        <section data-panel="shares">
+          <p class="muted" id="share-summary"></p>
+          <ul class="list" id="share-list"></ul>
+        </section>
+
+        <!-- Owner: build -->
+        <section data-panel="build">
+          <p class="coins-line" id="build-coins"></p>
+          <p class="muted small" data-i18n="build.about"></p>
+          <ul class="list" id="build-list"></ul>
+          <button class="btn secondary" id="move-toggle" type="button" hidden></button>
+          <p class="status-msg" id="build-msg" role="status"></p>
+          <h3 data-i18n="expand.title"></h3>
+          <div id="expand-box"></div>
+        </section>
+
+        <!-- Everyone: edit my look -->
+        <section data-panel="look">
+          <form id="look-form">
+            <div id="look-maker"></div>
+            <button class="btn" type="submit" data-i18n="save"></button>
+            <p class="status-msg" id="look-msg" role="status"></p>
+          </form>
+        </section>
+
+        <!-- Owner: residents, invites, move in -->
+        <section data-panel="residents">
+          <div id="my-look-box" hidden>
+            <button class="btn secondary" id="edit-my-look" type="button" data-i18n="look.editMine"></button>
+          </div>
+          <h3 data-i18n="invite.title"></h3>
+          <p class="muted small" data-i18n="invite.about"></p>
+          <button class="btn" id="new-invite" type="button" data-i18n="invite.new"></button>
+          <p class="error" id="invite-error" role="alert"></p>
+          <ul class="list" id="invite-list"></ul>
+          <h3 data-i18n="residents.title"></h3>
+          <p class="muted small" data-i18n="residents.about"></p>
+          <ul class="list" id="resident-list"></ul>
+          <div id="movein-box" hidden>
+            <h3 data-i18n="movein.title"></h3>
+            <p class="muted small" data-i18n="movein.about"></p>
+            <form id="owner-maker-form">
+              <div id="owner-maker"></div>
+              <button class="btn" type="submit" data-i18n="movein.btn"></button>
+              <p class="error" id="owner-maker-error" role="alert"></p>
+            </form>
+          </div>
+        </section>
+
+        <!-- Everyone: birthdays -->
+        <section data-panel="birthdays">
+          <p class="muted" data-i18n="bday.about"></p>
+          <ul class="list" id="bday-list"></ul>
+          <form id="bday-form" class="bday-edit" hidden>
+            <label for="my-birthday" data-i18n="bday.mine"></label>
+            <div class="form-foot">
+              <input type="date" id="my-birthday" required />
+              <button class="btn" type="submit" data-i18n="save"></button>
+            </div>
+            <p class="status-msg" id="bday-msg" role="status"></p>
+          </form>
+        </section>
+
+        <!-- Resident: today's question -->
+        <section data-panel="task">
+          <p class="task-prompt" id="task-prompt"></p>
+          <p class="muted small" id="task-reset"></p>
+          <form id="task-form">
+            <label for="task-text" class="sr-only" data-i18n="task.label"></label>
+            <textarea id="task-text" rows="4"></textarea>
+            <button class="btn" type="submit" data-i18n="task.send"></button>
+            <p class="error" id="task-error" role="alert"></p>
+          </form>
+          <div id="task-done" hidden>
+            <p class="letter-body answer" id="task-answer"></p>
+            <p class="status-msg" id="task-thanks"></p>
+          </div>
+        </section>
+
+        <!-- Resident: my mood -->
+        <section data-panel="mood">
+          <div class="care-head">
+            <div class="preview" id="my-mood-avatar"></div>
+            <div>
+              <div id="my-mood-meter"></div>
+              <p class="muted" id="my-mood-text"></p>
+            </div>
+          </div>
+          <button class="btn" id="nudge-btn" type="button"></button>
+          <p class="note" id="nudge-note"></p>
+          <p class="error" id="nudge-error" role="alert"></p>
+          <h3 data-i18n="mood.recent"></h3>
+          <ul class="list" id="care-list"></ul>
+        </section>
+
+        <!-- Resident: write to the owner -->
+        <section data-panel="letter">
+          <form id="letter-form">
+            <label for="letter-text" class="sr-only" data-i18n="letter.label"></label>
+            <textarea id="letter-text" rows="5" data-i18n-placeholder="letter.placeholder"></textarea>
+            <div class="form-foot">
+              <span class="muted small" id="letter-count"></span>
+              <button class="btn" type="submit" data-i18n="letter.send"></button>
+            </div>
+            <p class="error" id="letter-error" role="alert"></p>
+          </form>
+          <h3 id="my-letters-title" hidden data-i18n="letters.title"></h3>
+          <ul class="list" id="my-letters"></ul>
+        </section>
+
+        <!-- Resident: me (look, guestbook message, return link) -->
+        <section data-panel="me">
+          <div class="care-head">
+            <div class="preview" id="me-avatar"></div>
+            <div>
+              <h3 id="me-name"></h3>
+              <button class="chip primary" id="me-edit-look" type="button" data-i18n="look.editMine"></button>
+            </div>
+          </div>
+          <h3 data-i18n="me.guestbook"></h3>
+          <p class="muted" id="me-sign-state"></p>
+          <button class="btn secondary" id="me-edit-message" type="button"></button>
+          <h3 data-i18n="link.title"></h3>
+          <p class="muted" data-i18n="link.about"></p>
+          <button id="copy-my-link" type="button" disabled></button>
+          <p class="error" id="my-link-missing" hidden data-i18n="link.missing"></p>
+          <p class="note" data-i18n="link.note"></p>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="/js/island.js"></script>
+</body>
+</html>

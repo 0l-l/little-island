@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Little Island · Yearbook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=ZCOOL+KuaiLe&family=Nunito:wght@400;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/print.css" />
+</head>
+<body class="print-body">
+  <!-- Screen only: how to save -->
+  <header class="print-toolbar paper">
+    <div>
+      <h1 data-i18n="print.toolbarTitle"></h1>
+      <p class="muted small" data-i18n="print.tip"></p>
+    </div>
+    <div class="actions">
+      <a class="btn secondary" id="back-link" href="/" data-i18n="print.back"></a>
+      <button class="btn" id="print-btn" type="button" data-i18n="print.save"></button>
+    </div>
+  </header>
+
+  <p class="print-status" id="print-status" data-i18n="print.loading"></p>
+  <main class="book" id="book"></main>
+
+  <script type="module" src="/js/print.js"></script>
+</body>
+</html>

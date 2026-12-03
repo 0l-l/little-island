@@ -1,0 +1,16 @@
+{
+  "name": "little-island",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A tiny shareable island where friends move in as little residents. CMU 15-114 Project 3.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --watch --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",
+    "test": "node --test --disable-warning=ExperimentalWarning \"test/*.test.mjs\""
+  },
+  "license": "MIT"
+}

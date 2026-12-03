@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Little Island</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=ZCOOL+KuaiLe&family=Nunito:wght@400;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <main class="page">
+    <div class="page-top"><button class="icon-btn paper lang-btn" id="lang-btn" type="button"></button></div>
+    <section class="card" id="status">
+      <h1 id="status-title" data-i18n="join.opening"></h1>
+      <p class="muted" id="status-text"></p>
+      <a class="btn secondary" id="status-link" href="/" hidden></a>
+    </section>
+
+    <!-- Return visit: this link already belongs to a resident -->
+    <section class="card" id="return-card" hidden>
+      <div class="return">
+        <div class="preview" id="return-avatar"></div>
+        <div>
+          <h1 id="return-title"></h1>
+          <p class="muted" id="return-text"></p>
+        </div>
+      </div>
+      <button class="btn" id="return-btn" type="button" data-i18n="join.back"></button>
+      <p class="error" id="return-error" role="alert"></p>
+    </section>
+
+    <!-- First visit: unused invite -->
+    <section class="card" id="join-card" hidden>
+      <h1 id="join-title"></h1>
+      <p class="muted" data-i18n="join.about"></p>
+      <form id="join-form">
+        <div id="maker"></div>
+        <div class="join-sign">
+          <h2 data-i18n="join.signTitle"></h2>
+          <p class="muted" id="join-sign-intro"></p>
+          <label for="join-message" class="sr-only" data-i18n="gb.messageLabel"></label>
+          <textarea id="join-message" rows="4" maxlength="200" required data-i18n-placeholder="gb.placeholder"></textarea>
+          <p class="muted small right" id="join-count">0 / 200</p>
+          <p class="group-label" data-i18n="sig.label"></p>
+          <div id="join-pad"></div>
+        </div>
+        <button class="btn" type="submit" data-i18n="join.moveIn"></button>
+        <p class="error" id="join-error" role="alert"></p>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="/js/join.js"></script>
+</body>
+</html>

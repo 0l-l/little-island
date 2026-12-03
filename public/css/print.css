@@ -1,0 +1,106 @@
+/* Printable yearbook: A4 pages in the same colored-pencil style.
+   Theme colors and fonts come from style.css (EDIT ME block). */
+
+@page { size: A4; margin: 0; }
+
+.print-body {
+  background:
+    repeating-linear-gradient(-30deg, transparent 0 14px, rgba(95, 159, 179, 0.16) 14px 16px),
+    var(--sea);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ---------- Screen-only toolbar ---------- */
+.print-toolbar {
+  position: sticky; top: 12px; z-index: 5;
+  width: min(210mm, calc(100vw - 24px)); margin: 12px auto 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 14px 20px;
+  border: 2px solid var(--ink); border-radius: var(--wobble-card);
+  box-shadow: 3px 4px 0 var(--shadow);
+}
+.print-toolbar h1 { font-size: 1.5rem; margin: 0; }
+.print-toolbar p { margin: 2px 0 0; max-width: 52ch; }
+.print-toolbar .btn { margin-top: 0; }
+.print-status { text-align: center; font: 1.2rem var(--font-display); }
+
+/* ---------- Pages ---------- */
+.book { display: grid; justify-content: center; gap: 24px; padding-bottom: 48px; }
+.print-page {
+  position: relative;
+  width: 210mm; height: 297mm;
+  padding: 20mm 18mm 22mm;
+  overflow: hidden;
+  box-shadow: 4px 6px 0 var(--shadow);
+  background-color: var(--paper);
+  background-image:
+    repeating-linear-gradient(transparent 0 9mm, rgba(95, 159, 179, 0.16) 9mm calc(9mm + 0.3mm)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.27 0 0 0 0 0.2 0 0 0 0.10 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  font-size: 11pt;
+}
+.page-frame { position: absolute; inset: 0; pointer-events: none; }
+.page-frame svg { width: 100%; height: 100%; display: block; }
+.page-no { position: absolute; bottom: 12mm; left: 0; right: 0; text-align: center; font: 12pt var(--font-display); color: var(--ink-soft); }
+
+/* Cover */
+.print-page.cover { display: flex; flex-direction: column; align-items: center; text-align: center; background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.27 0 0 0 0 0.2 0 0 0 0.10 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 50% 62%, rgba(185, 220, 227, 0.75) 0 45%, transparent 70%); }
+.cover-kicker { font: 16pt var(--font-display); color: var(--ink-soft); margin: 18mm 0 4mm; letter-spacing: 0.04em; }
+.cover-title { font: 44pt/1.1 var(--font-display); margin: 0 0 4mm; max-width: 160mm; overflow-wrap: anywhere; }
+.cover-sub { font: 15pt var(--font-display); margin: 0; }
+.cover-island { position: relative; width: 178mm; margin: 34mm 0 10mm; }
+.cover-land { width: 100%; display: block; }
+.cover-people {
+  position: absolute; left: 8mm; right: 8mm; top: 2mm;
+  display: flex; justify-content: center; flex-wrap: wrap; gap: 1mm 2mm;
+}
+.cover-person { margin: 0; width: 25mm; text-align: center; }
+.cover-person svg { width: 100%; display: block; overflow: visible; }
+.cover-person figcaption {
+  display: inline-block; margin-top: -1mm; padding: 0 2mm;
+  font: 10pt var(--font-display); background: var(--paper);
+  border: 0.3mm solid var(--ink); border-radius: var(--wobble);
+  max-width: 30mm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cover-kept { font: 14pt var(--font-display); margin: auto 0 2mm; }
+.cover-date { font: 12pt var(--font-display); color: var(--ink-soft); margin: 0 0 6mm; }
+
+/* Message pages: two cards per page */
+.print-stack { height: 100%; display: grid; grid-template-rows: 1fr 1fr; gap: 12mm; padding: 4mm 6mm 8mm; }
+.print-card { padding: 9mm 9mm 7mm; gap: 4mm; align-content: start; overflow: hidden; break-inside: avoid; }
+.print-card .tape { width: 34mm; height: 9mm; top: -4mm; }
+.print-card .yb-avatar { width: 26mm; }
+.print-card .yb-name { font-size: 20pt; display: block; }
+.print-bday { display: block; font-size: 10pt; }
+.print-card .yb-message { font-size: 17pt; line-height: 1.5; }
+.print-card .yb-sig { width: 52mm; }
+.print-card .yb-heart { width: 13mm; top: 6mm; right: 7mm; }
+.print-card .yb-reply { margin-left: 10mm; }
+.print-card .yb-reply p { font-size: 14pt; }
+.print-empty { font: 18pt var(--font-display); text-align: center; margin-top: 90mm; }
+
+/* Back page */
+.back-title { font: 26pt var(--font-display); text-align: center; margin: 10mm 0 10mm; }
+.back-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6mm 4mm; padding: 0 6mm; }
+.back-person { margin: 0; text-align: center; }
+.back-person svg { width: 22mm; display: block; margin: 0 auto; overflow: visible; }
+.back-person figcaption { font: 11pt var(--font-display); overflow-wrap: anywhere; }
+.back-line { font: 18pt/1.5 var(--font-display); text-align: center; margin: 16mm 14mm 0; }
+.back-doodle { width: 120mm; margin: 12mm auto 0; display: block; }
+.back-foot { position: absolute; bottom: 20mm; left: 0; right: 0; text-align: center; color: var(--ink-soft); font-size: 10pt; }
+
+/* ---------- Printing ---------- */
+@media print {
+  .print-body { background: none; }
+  .print-toolbar, .print-status { display: none !important; }
+  .book { display: block; padding: 0; gap: 0; }
+  .print-page { box-shadow: none; margin: 0; break-after: page; page-break-after: always; }
+  .print-page:last-child { break-after: auto; page-break-after: auto; }
+}
+
+/* Small screens: scale the preview down so pages fit */
+@media screen and (max-width: 820px) {
+  .book { zoom: 0.46; }
+}

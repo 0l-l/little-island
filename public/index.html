@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Little Island</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=ZCOOL+KuaiLe&family=Nunito:wght@400;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <main class="page">
+    <div class="page-top"><button class="icon-btn paper lang-btn" id="lang-btn" type="button"></button></div>
+    <section class="card">
+      <h1>Little Island</h1>
+      <p class="muted" data-i18n="home.about"></p>
+
+      <form id="create-form">
+        <label for="island-name" data-i18n="home.nameLabel"></label>
+        <input id="island-name" type="text" maxlength="30" required data-i18n-placeholder="home.namePlaceholder" />
+        <button class="btn" type="submit" data-i18n="home.create"></button>
+        <p class="error" id="error" role="alert"></p>
+      </form>
+    </section>
+
+    <section class="card" id="my-islands" hidden>
+      <h2 data-i18n="home.mine"></h2>
+      <ul class="list" id="island-list"></ul>
+    </section>
+  </main>
+  <script type="module" src="/js/home.js"></script>
+</body>
+</html>
