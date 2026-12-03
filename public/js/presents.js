@@ -54,9 +54,6 @@ function renderVisit() {
   $('visit-name').textContent = r.nickname;
   $('visit-wearing').textContent = Object.keys(r.worn ?? {}).length
     ? t('present.wearing', { items: wornList(r.worn) }) : t('present.wearingNone');
-  $('visit-shop').hidden = r.is_owner;
-  $('visit-owner-note').hidden = !r.is_owner;
-  if (r.is_owner) return;
 
   const price = state.rules.presentPrice;
   $('visit-wallet').textContent = t('present.wallet', { coins: state.wallet, price });
@@ -74,6 +71,7 @@ function renderVisit() {
   send.textContent = picked ? t('present.send', { item: itemName(picked), price }) : t('present.pick');
   send.disabled = !picked || broke;
   $('visit-earn').hidden = !broke || !!state.task?.answer;
+  $('visit-earn').textContent = t('present.earn');
 }
 
 async function sendPresent() {
@@ -159,16 +157,22 @@ export function setupPresents(getCtx, openTask) {
   $('visit-earn').addEventListener('click', openTask);
 }
 
-export function renderPresents() {
+// hud: residents show their wallet in the HUD chip; the owner's chip keeps
+// the island's coins, so the owner sees the wallet in the panels instead.
+export function renderPresents({ hud = true } = {}) {
   const { state } = ctx();
+  if (!state.me || !state.inventory) return;   // owner without an avatar yet
+  if (hud) renderWalletChip(state);
+  renderWardrobe();
+  if (visiting && panelIsOpen('visit')) renderVisit();
+  showPresentNote();
+}
+
+function renderWalletChip(state) {
   const coins = $('hud-coins');
   coins.hidden = false;
   coins.innerHTML = icon('coin');
   coins.append(el('span', '', String(state.wallet)));
   coins.title = t('present.myWallet', { coins: state.wallet });
   coins.setAttribute('aria-label', coins.title);
-  $('task-wallet-note').textContent = t('present.taskNote', { coins: state.rules.taskGiftCoins });
-  renderWardrobe();
-  if (visiting && panelIsOpen('visit')) renderVisit();
-  showPresentNote();
 }

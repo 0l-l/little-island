@@ -844,6 +844,8 @@ input[type="date"]:focus { outline: 3px solid var(--body-butter); outline-offset
   .dock .dock-short { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .dock .badge.dot { right: 4px; }
   .dock button { min-width: 60px; padding: 4px 6px 2px; font-size: 0.95rem; }
+  /* The owner's dock has seven buttons: let them share the width evenly */
+  .dock:has(> button:nth-child(7):not([hidden])) button { min-width: 0; padding: 4px 2px 2px; font-size: 0.85rem; }
   .hint { font-size: 0.95rem; padding: 0 12px; }
 
   /* Panel becomes a bottom sheet (covers the dock) */

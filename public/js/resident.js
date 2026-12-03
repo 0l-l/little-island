@@ -10,6 +10,7 @@ import { renderBuildings, openBuilding, renderBuildingPanel } from './buildings.
 import { renderBirthdays, renderBirthdayBanner, setupBirthdays, birthdayBadge } from './birthdays.js';
 import { openLook } from './look.js';
 import { setupPresents, renderPresents, openVisit } from './presents.js';
+import { setupTask, renderTask } from './task.js';
 import { setupGuestbookBoard, renderGuestbookBoard, openYearbook, openSign, setupGuestbook } from './guestbook.js';
 
 let islandId;
@@ -68,25 +69,6 @@ export function showWelcome(s) {
 // Residents who moved in before the guestbook existed are asked to sign once per visit.
 export function promptToSign() {
   if (!myself().signed && $('welcome').hidden) openSign(ctx(), { firstTime: true });
-}
-
-// ---------- Today's question ----------
-function renderTask() {
-  const { task, rules, day } = state;
-  $('task-prompt').textContent = task.prompt[t.lang()];
-  $('task-reset').textContent = t('task.reset', { time: fmtDuration(new Date(day.endsAt) - Date.now()) });
-  const answered = !!task.answer;
-  $('task-form').hidden = answered;
-  $('task-done').hidden = !answered;
-  if (answered) {
-    $('task-answer').textContent = task.answer.body;
-    $('task-thanks').textContent = t('task.thanks', { coins: rules.taskReward });
-  } else {
-    $('task-text').maxLength = rules.taskMaxLength;
-    $('task-text').placeholder = t('task.placeholder');
-  }
-  $('badge-task').hidden = answered;
-  $('badge-task').textContent = '1';
 }
 
 // ---------- My mood ----------
@@ -200,17 +182,7 @@ export function setupResident(id, s, reloadIsland) {
   setupPresents(ctx, () => openPanel('task', t('task.title')));
   setupBirthdays(ctx());
 
-  $('task-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    $('task-error').textContent = '';
-    try {
-      await api(`/api/islands/${islandId}/task`, { method: 'POST', body: { body: $('task-text').value }, islandId });
-      $('task-text').value = '';
-      await reload();
-    } catch (err) {
-      $('task-error').textContent = err.message;
-    }
-  });
+  setupTask(ctx);
 
   $('nudge-btn').addEventListener('click', async () => {
     $('nudge-error').textContent = '';

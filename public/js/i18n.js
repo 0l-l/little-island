@@ -124,6 +124,7 @@ const EN = {
   'bday.banner': "Today is {names}'s birthday!", 'bday.sendGift': 'Send a gift', 'bday.mine': 'My birthday', 'bday.saved': 'Saved.',
 
   // resident: task
+  'present.giveTo': 'Send {name} a present', 'task.thanksOwner': 'Done! You earned {coins} coins for a present.', 'shares.open': "See everyone's answers",
   'present.wearIt': 'Wear it', 'present.later': 'Later', 'present.title': '{from} gave you {item}!',
   'present.titleMany': 'You got {n} presents!', 'present.from': 'from {from}', 'present.someone': 'a friend',
   'present.shopTitle': 'Send a present', 'present.wallet': 'You have {coins} coins. Each present costs {price}.',
@@ -316,6 +317,8 @@ const ZH = {
   'bday.none': '还没有生日信息。', 'bday.today': '就是今天！', 'bday.tomorrow': '明天', 'bday.inDays': '还有 {n} 天', 'bday.turns': '满 {n} 岁',
   'bday.banner': '今天是 {names} 的生日！', 'bday.sendGift': '送份礼物', 'bday.mine': '我的生日', 'bday.saved': '保存好了。',
 
+  'dock.guestbook.short': '留言', 'dock.birthdays.short': '生日', 'dock.residents.short': '居民', 'dock.task.short': '今日',
+  'present.giveTo': '给 {name} 送礼物', 'task.thanksOwner': '答完啦！你得到 {coins} 金币，可以送一份礼物。', 'shares.open': '看看大家的回答',
   'present.wearIt': '戴上', 'present.later': '等会儿', 'present.title': '{from} 送了你{item}！',
   'present.titleMany': '你收到了 {n} 份礼物！', 'present.from': '来自 {from}', 'present.someone': '一位朋友',
   'present.shopTitle': '送一份礼物', 'present.wallet': '你有 {coins} 金币，每份礼物 {price} 金币。',

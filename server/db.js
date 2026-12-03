@@ -665,14 +665,13 @@ export function openDb(path) {
 
     // ----- Presents & wearables -----
     wallet: (residentId) => q.getResident.get(residentId)?.wallet ?? 0,
-    // One resident buys a wearable for another. Errors are message keys.
+    // One member (owner included) buys a wearable for another. Errors are message keys.
     givePresent(id, island, fromId, toId, item) {
       return tx(() => {
         if (!WEARABLES[item]) return { error: 'presentUnknown' };
         if (fromId === toId) return { error: 'presentSelf' };
         const to = q.getResident.get(toId);
         if (!to || to.island_id !== island.id) return { error: 'noResident', status: 404 };
-        if (to.is_owner) return { error: 'presentOwner' };
         const price = RULES.presentPrice;
         if (!q.spendWallet.run(price, fromId, price).changes) return { error: 'presentNoCoins', vars: { n: price } };
         q.insertPresent.run(id, island.id, toId, fromId, item);

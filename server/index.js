@@ -133,6 +133,16 @@ function requireMember(req, island) {
   if (!who.role) throw new HttpError(403, 'needInvite');
   return who;
 }
+// "Me" on this island: a resident is themself; the owner acts as their own
+// avatar (same daily question, wallet and presents as everyone else).
+function myResidentId(req, island) {
+  const who = requireMember(req, island);
+  if (who.role === 'resident') return who.residentId;
+  const own = db.ownerResident(island.id);
+  if (!own) throw new HttpError(409, 'ownerNoAvatar');
+  return own.id;
+}
+
 function islandFriend(island, rid) {
   const row = db.getResidentRow(rid);
   if (!row || row.island_id !== island.id || row.is_owner) throw new HttpError(404, 'noResident');
@@ -201,6 +211,20 @@ function islandView(island, who) {
     ...CATALOG,
   };
 
+  // Daily question, wallet and presents: the same for every member with an avatar.
+  const personal = (rid) => {
+    const answer = db.answerFor(rid, today);
+    return {
+      task: {
+        prompt: answer ? promptById(answer.prompt_id) ?? promptFor(rid, today) : promptFor(rid, today),
+        answer: answer ? { body: answer.body, at: iso(answer.created_at) } : null,
+      },
+      wallet: db.wallet(rid),
+      inventory: db.inventory(rid).map((i) => ({ item: i.item, n: i.n, at: iso(i.last_at) })),
+      newPresents: db.unseenPresents(rid).map((p) => ({ id: p.id, item: p.item, from: p.from_name, at: iso(p.created_at) })),
+    };
+  };
+
   if (who.role === 'owner') {
     const links = db.residentLinks(island.id);
     const labels = db.inviteLabels(island.id);
@@ -214,9 +238,11 @@ function islandView(island, who) {
       giftToday: treats.some((t) => t.resident_id === r.id && t.kind === 'gift'),
       nearBirthday: nearBirthday(r.birthday, today),
     });
+    const ownId = db.ownerResident(island.id)?.id ?? null;
     return {
       ...base,
-      me: db.ownerResident(island.id)?.id ?? null,
+      ...(ownId ? personal(ownId) : {}),
+      me: ownId,
       coins: island.coins,
       energy: db.energy(island),
       unread: db.unreadCount(island.id),
@@ -227,10 +253,9 @@ function islandView(island, who) {
   }
 
   const rid = who.residentId;
-  const prompt = promptFor(rid, today);
-  const answer = db.answerFor(rid, today);
   return {
     ...base,
+    ...personal(rid),
     me: rid,
     myLink: db.linkForResident(rid),
     welcome: { cares: db.unseenCares(rid).map(careOut), treats: db.unseenTreats(rid).map(treatOut) },
@@ -239,14 +264,7 @@ function islandView(island, who) {
     recentTreats: db.recentTreats(rid).map(treatOut),
     myLetters: db.residentLetters(rid).map(letterOut),
     nudgeAvailableAt: nudgeAvailableAt(rid),
-    task: {
-      prompt: answer ? promptById(answer.prompt_id) ?? prompt : prompt,
-      answer: answer ? { body: answer.body, at: iso(answer.created_at) } : null,
-    },
     wateredToday: db.wateredToday(island, rid),
-    wallet: db.wallet(rid),
-    inventory: db.inventory(rid).map((i) => ({ item: i.item, n: i.n, at: iso(i.last_at) })),
-    newPresents: db.unseenPresents(rid).map((p) => ({ id: p.id, item: p.item, from: p.from_name, at: iso(p.created_at) })),
   };
 }
 
@@ -447,10 +465,11 @@ const routes = [
     sendJson(res, 200, { ok: true });
   }],
 
-  // Daily task: a resident answers today's question; the owner earns coins.
+  // Daily task: anyone with an avatar (the owner too) answers today's question.
+  // The island earns coins; the person who answered earns a present's worth.
   ['POST', /^\/api\/islands\/([\w-]+)\/task$/, async (req, res, id) => {
     const island = loadIsland(id);
-    const rid = requireResident(req, island);
+    const rid = myResidentId(req, island);
     const text = cleanLong((await readJson(req)).body, RULES.taskMaxLength);
     if (!text) throw new HttpError(400, 'taskEmpty');
     const prompt = promptFor(rid, db.today(island));
@@ -458,10 +477,10 @@ const routes = [
     sendJson(res, 201, { ok: true });
   }],
 
-  // A resident buys a wearable present for another resident.
+  // Someone on the island (owner included) buys a wearable present for someone else.
   ['POST', /^\/api\/islands\/([\w-]+)\/presents$/, async (req, res, id) => {
     const island = loadIsland(id);
-    const rid = requireResident(req, island);
+    const rid = myResidentId(req, island);
     const body = await readJson(req);
     const result = check(db.givePresent(newId(8), island, rid, String(body.to ?? ''), String(body.item ?? '')));
     sendJson(res, 201, result);
@@ -470,14 +489,14 @@ const routes = [
   // The resident has seen the "you got a present" notes.
   ['POST', /^\/api\/islands\/([\w-]+)\/presents\/seen$/, (req, res, id) => {
     const island = loadIsland(id);
-    db.markPresentsSeen(requireResident(req, island));
+    db.markPresentsSeen(myResidentId(req, island));
     sendJson(res, 200, { ok: true });
   }],
 
   // Put on or take off a present ({ slot, item } or { slot, item: null }).
   ['POST', /^\/api\/islands\/([\w-]+)\/wear$/, async (req, res, id) => {
     const island = loadIsland(id);
-    const rid = requireResident(req, island);
+    const rid = myResidentId(req, island);
     const body = await readJson(req);
     const slot = String(body.slot ?? '');
     if (!WEAR_SLOTS.includes(slot)) throw new HttpError(400, 'presentUnknown');

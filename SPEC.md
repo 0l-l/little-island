@@ -38,7 +38,7 @@ All numbers live in the `EDIT ME` block at the top of `server/rules.js`.
 | Island size | Level 1: 1600×1100 px · Level 2: 2200×1500 px (needs 5 friends + 500 coins) |
 | A “day” | Ends at midnight in the **owner’s time zone** (sent when the island is created). Older islands use `America/New_York` |
 | Birthday reminders | Within 7 days |
-| Resident wallet | Starts at 0. Each daily answer also gives **the resident** +10 coins |
+| Personal wallet | Everyone with an avatar, **the owner too**, starts at 0 and gets +10 coins for answering their own daily question. This is separate from the island's coins |
 | Presents | Every wearable costs 10 coins (one answer = one present for a friend) |
 | Nudge cooldown / letter / answer / notice length | 60 min / 200 / 200 / 140 characters |
 
@@ -66,7 +66,9 @@ Tap another resident on the map: they wave and a **visit** panel opens with what
 | wings · hero cape | back (behind the body) |
 | heart balloon · star wand | hand |
 
-One item per slot. Items and slots are in `server/rules.js` (`WEARABLES`); the drawings are in `public/js/avatar.js` (`WEAR`). The owner cannot send or wear presents; presents only go to friends on the same island, never to yourself, and a failed present costs nothing.
+One item per slot. Items and slots are in `server/rules.js` (`WEARABLES`); the drawings are in `public/js/avatar.js` (`WEAR`). Presents only go to people on the same island, never to yourself, and a failed present costs nothing.
+
+**The owner joins in like everyone else** (a group admin, but the same kind of member): once the owner has made their own avatar, they answer the daily question in **Today** (which also links to everyone's answers), get the same 10 coins, send presents from a friend's care panel (**Send {name} a present**), receive presents, and wear them from **Me** or by tapping their own avatar. Without an avatar these return `409 ownerNoAvatar`. The HUD coin chip still shows the island's coins; the owner's wallet is shown in the shop and in **Me**.
 
 ## Printable yearbook (PDF)
 
@@ -129,7 +131,7 @@ Drinks and gifts also appear on the resident’s **welcome-back screen**, next t
 1. **Create island** on `/` → `POST /api/islands { name, timeZone }` → owner token saved → `/i/:id`. The owner can rename it later with the pencil next to the name (`PATCH /api/islands/:id`); residents see the new name on their next refresh.
 2. **Invite**: Residents panel → optional “Who is it for?” note (≤ 30 characters, only the owner sees it) → “New invite link” → `/join/<code>`, copy or take back. Pending links are listed newest first with their note and creation time; after a friend moves in, their resident row keeps “invite: {note}” so the owner can tell who came from which link.
 3. **Move in**: friend opens the link → nickname, **birthday (required)**, look (4 tabs) → **guestbook message (required) + optional signature** → `POST /api/invites/:code/accept` → resident token saved → `/i/:id`. Reopening the link later (any device) → “Welcome back” → `POST /api/invites/:code/resume`.
-4. **Daily question** (resident, Today): answer → `POST /api/islands/:id/task` → owner +20 coins. The Today button has a dot until answered. Owner reads all answers in **Shares**, grouped by day.
+4. **Daily question** (everyone with an avatar, Today): answer → `POST /api/islands/:id/task` → island +20 coins, and the person who answered +10 wallet coins. The Today button has a dot until answered. The owner reads all answers from **Today → See everyone's answers**, grouped by day.
 5. **Build** (owner): buy → appears on the map → optional move → each building’s panel as above.
 6. **Play** (owner): tap a resident → three cares with energy cost and status (available / done today / not enough energy / mood full).
 7. **Welcome back** (resident): first load shows everything since their last visit (cares, drinks, gifts) with the mood gained; “Enter the island” marks it seen.
@@ -168,7 +170,7 @@ JSON in and out. Calls that need an identity send `Authorization: Bearer <token>
 | POST | `/api/islands/:id/residents/:rid/care` | owner | `{ kind: walk\|snack\|pat }` | `201 { mood, energy }`; done today / mood full / no energy `409` |
 | POST | `/api/islands/:id/residents/:rid/drink` | owner | `{ item: latte\|cocoa\|tea }` | `201 { mood, coins }`; café not built / already today / not enough coins `409` |
 | POST | `/api/islands/:id/residents/:rid/gift` | owner | `{ item: card\|flowers\|cake }` | `201 { mood, gain, coins }` |
-| POST | `/api/islands/:id/task` | resident | `{ body }` | `201`; already answered `409` |
+| POST | `/api/islands/:id/task` | member with avatar | `{ body }` | `201`; already answered `409` |
 | GET | `/api/islands/:id/answers` | owner | – | `{ answers: [{ day, prompt{en,zh}, body, nickname, avatar, at }], today }` (latest 60) |
 | POST | `/api/islands/:id/buildings` | owner | `{ kind, x, y }` | `201 { building, coins }` |
 | POST | `/api/islands/:id/buildings/:kind/move` | owner | `{ x, y }` | `{ ok }`; off the island `400` |
@@ -178,9 +180,9 @@ JSON in and out. Calls that need an identity send `Authorization: Bearer <token>
 | POST | `/api/islands/:id/expand` | owner | – | `{ level, coins }`; not enough residents/coins or max `409` |
 | POST | `/api/islands/:id/visit` | resident | – | marks the welcome-back screen as seen |
 | POST | `/api/islands/:id/letters` | resident | `{ kind: note, body }` or `{ kind: nudge }` | `201 { myLetters, nudgeAvailableAt }`; nudge too soon `429` |
-| POST | `/api/islands/:id/presents` | resident | `{ to, item }` | `201 { wallet }`; no coins / self / owner / unknown item `409`; other island `404` |
-| POST | `/api/islands/:id/presents/seen` | resident | – | the present note was shown |
-| POST | `/api/islands/:id/wear` | resident | `{ slot, item \| null }` | `{ worn }`; not owned / wrong slot `409` |
+| POST | `/api/islands/:id/presents` | member with avatar | `{ to, item }` | `201 { wallet }`; no coins / self / owner / unknown item `409`; other island `404` |
+| POST | `/api/islands/:id/presents/seen` | member with avatar | – | the present note was shown |
+| POST | `/api/islands/:id/wear` | member with avatar | `{ slot, item \| null }` | `{ worn }`; not owned / wrong slot `409` |
 | GET | `/api/islands/:id/letters` | owner | – | `{ letters, unread }` |
 | POST | `/api/islands/:id/letters/read` | owner | – | `{ ok }` |
 | GET/POST/DELETE | `/api/islands/:id/invites[/:code]` | owner | POST: `{ label? }` | list (`code, label, created_at`) / create / take back |
@@ -193,7 +195,7 @@ Errors: `{ error: "<message in the request language>", code: "<key>" }`.
 **Island view** (`GET /api/islands/:id`):
 
 - Everyone: `island`, `role`, `me`, `level`, `world {w,h}`, `day { today, timeZone, endsAt }`, `residents` (each with `avatar`, `mood`, `birthday`, `daysToBirthday`, `signed`), `buildings [{ kind, x, y, state }]`, `notices`, and the catalog: `careKinds`, `buildingKinds`, `cafe`, `gifts`, `garden`, `rules`.
-- Owner adds: `coins`, `energy {value,max,nextPointAt}`, `unread`, `guestbookNew`, `answersToday`, `friendCount`, and per friend `link`, `doneToday`, `drinkToday`, `giftToday`, `nearBirthday`.
+- Owner adds (plus `task`, `wallet`, `inventory`, `newPresents` once they have an avatar): `coins`, `energy {value,max,nextPointAt}`, `unread`, `guestbookNew`, `answersToday`, `friendCount`, and per friend `link`, `doneToday`, `drinkToday`, `giftToday`, `nearBirthday`.
 - Resident adds: `myLink`, `welcome { cares, treats }`, `ownerResponse { reply, heart, newReply, newHeart, reply_at }`, `recentCares`, `recentTreats`, `myLetters`, `nudgeAvailableAt`, `task { prompt{id,en,zh}, answer }`, `wateredToday`, `wallet`, `inventory [{ item, n, at }]`, `newPresents [{ id, item, from, at }]`. Every resident in `residents` also has `worn { slot: item }`.
 
 ## Data model
@@ -249,6 +251,7 @@ little-island/
 │       ├── buildings.js  # building art, edit-mode dragging, building panels
 │       ├── owner.js      # owner panels: care, mail, shares, build, residents
 │       ├── resident.js   # resident panels: welcome back, today, mood, letters, link
+│       ├── task.js       # today's question panel (residents and the owner)
 │       ├── presents.js   # visit a friend, present shop, my wardrobe, "you got a present" note
 │       ├── birthdays.js  # birthday list, banner, reminders, edit
 │       ├── guestbook.js  # guestbook board on the map, yearbook view, write/edit message

@@ -65,6 +65,40 @@ test('a daily answer pays for one present; it can be worn and everyone sees it',
   // Taking it off.
   assert.deepEqual((await wear('back', null)).data.worn, {});
 
-  // The owner cannot send or wear presents.
-  assert.equal((await srv.api('POST', `/api/islands/${A.id}/presents`, { token: A.owner, body: { to: amy.id, item: 'wings' } })).status, 403);
+});
+
+test('the owner joins in like everyone else: answers, sends, receives and wears', async () => {
+  const A = await islandWithInvite(srv.api, 'Owner Island');
+  const amy = await moveIn(A, 'Amy');
+  const own = (method, path, body) => srv.api(method, `/api/islands/${A.id}${path}`, { token: A.owner, body });
+
+  // No avatar yet: the owner is asked to make one first.
+  assert.equal((await own('POST', '/task', { body: 'hi' })).status, 409);
+  const moved = await own('POST', '/owner-resident', { nickname: 'Olivia', birthday: '2004-01-02', avatar: {} });
+  assert.equal(moved.status, 201);
+  const ownerId = moved.data.resident.id;
+
+  // The owner answers today's question with their own avatar and earns a present.
+  assert.equal((await own('GET', '')).data.wallet, 0);
+  assert.equal((await own('POST', '/task', { body: 'Pizza' })).status, 201);
+  const view = (await own('GET', '')).data;
+  assert.equal(view.wallet, 10);
+  assert.ok(view.task.answer, 'owner sees their own answer');
+  assert.equal(view.coins, 10000 + 20, 'the island still earns its reward');
+
+  // Owner -> Amy.
+  const sent = await own('POST', '/presents', { to: amy.id, item: 'halo' });
+  assert.equal(sent.status, 201);
+  assert.equal(sent.data.wallet, 0);
+
+  // Amy -> owner, after Amy answers.
+  await srv.api('POST', `/api/islands/${A.id}/task`, { token: amy.token, body: { body: 'Sushi' } });
+  const back = await srv.api('POST', `/api/islands/${A.id}/presents`, { token: amy.token, body: { to: ownerId, item: 'cape' } });
+  assert.equal(back.status, 201);
+
+  const ownerView = (await own('GET', '')).data;
+  assert.deepEqual(ownerView.newPresents.map((p) => [p.item, p.from]), [['cape', 'Amy']]);
+  assert.deepEqual((await own('POST', '/wear', { slot: 'back', item: 'cape' })).data.worn, { back: 'cape' });
+  const amyView = await srv.api('GET', `/api/islands/${A.id}`, { token: amy.token });
+  assert.deepEqual(amyView.data.residents.find((r) => r.id === ownerId).worn, { back: 'cape' }, 'everyone sees the owner wear it');
 });

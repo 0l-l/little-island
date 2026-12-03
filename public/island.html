@@ -247,6 +247,7 @@
             <p class="status-msg" id="task-thanks"></p>
           </div>
           <p class="note" id="task-wallet-note"></p>
+          <button class="btn secondary" id="task-shares" type="button" hidden data-i18n="shares.open"></button>
         </section>
 
         <section data-panel="visit">
@@ -265,7 +266,6 @@
             <p class="error" id="visit-error" role="alert"></p>
             <button class="chip" id="visit-earn" type="button" data-i18n="present.earn" hidden></button>
           </div>
-          <p class="note" id="visit-owner-note" hidden data-i18n="present.ownerNote"></p>
         </section>
 
         <!-- Resident: my mood -->
@@ -312,6 +312,7 @@
           <p class="muted small" id="me-wallet"></p>
           <div class="wear-grid" id="me-wardrobe"></div>
           <p class="note" id="me-wardrobe-empty" data-i18n="present.wardrobeEmpty"></p>
+          <div id="me-resident-only">
           <h3 data-i18n="me.guestbook"></h3>
           <p class="muted" id="me-sign-state"></p>
           <button class="btn secondary" id="me-edit-message" type="button"></button>
@@ -320,6 +321,7 @@
           <button id="copy-my-link" type="button" disabled></button>
           <p class="error" id="my-link-missing" hidden data-i18n="link.missing"></p>
           <p class="note" data-i18n="link.note"></p>
+          </div>
         </section>
       </div>
     </aside>

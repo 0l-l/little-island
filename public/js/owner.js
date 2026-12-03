@@ -11,6 +11,8 @@ import { setupMailbox, onResidentTap, viewCenterPct, onSand } from './stage.js';
 import { buildingArt, renderBuildings, setEditMode, isEditing, openBuilding, renderBuildingPanel } from './buildings.js';
 import { renderBirthdays, renderBirthdayBanner, setupBirthdays, birthdayBadge } from './birthdays.js';
 import { openLook } from './look.js';
+import { setupPresents, renderPresents, openVisit } from './presents.js';
+import { setupTask, renderTask } from './task.js';
 import { setupGuestbookBoard, renderGuestbookBoard, openYearbook, setupGuestbook, BOARD_SPOT } from './guestbook.js';
 
 let islandId;
@@ -96,6 +98,31 @@ function renderCare() {
     el('p', 'muted small', t('care.energyLine', { value: energy.value, max: energy.max })),
     list,
     el('p', 'note', t('care.rule')));
+  // Presents: the owner joins in with their own avatar, like everyone else.
+  if (state.me) {
+    const give = el('button', 'btn secondary', t('present.giveTo', { name: r.nickname }));
+    give.type = 'button';
+    give.onclick = () => { careFor = null; openVisit(r); };
+    body.append(give);
+  }
+}
+
+// ---------- Me (the owner's own avatar: presents, look) ----------
+function openMe() {
+  openPanel('me', t('me.title'));
+  renderMe();
+}
+function renderMe() {
+  const me = state.residents.find((r) => r.id === state.me);
+  if (!me) return;
+  $('me-avatar').innerHTML = avatarSvg(me.avatar, me.mood, { worn: me.worn });
+  $('me-name').textContent = me.nickname;
+  $('me-resident-only').hidden = true;   // guestbook message & return link are for residents
+}
+// Today's question: answer it yourself; everyone's answers are one tap away.
+function openToday() {
+  if (!state.me) { openPanel('shares', t('shares.title')); renderShares(); return; }
+  openPanel('task', t('task.title'));
 }
 
 function openCare(residentId) {
@@ -316,10 +343,11 @@ export function ownerDock() {
   return [
     { name: 'guestbook', icon: 'guestbook', label: t('dock.guestbook'), badge: 'badge-gb', onClick: () => openYearbook(ctx()) },
     { name: 'mail', icon: 'mail', label: t('dock.mail'), badge: 'badge-mail', onClick: openMail },
-    { name: 'shares', icon: 'book', label: t('dock.shares'), onClick: () => { openPanel('shares', t('shares.title')); renderShares(); } },
+    { name: 'task', icon: 'question', label: t('dock.task'), badge: 'badge-task', onClick: openToday },
     { name: 'build', icon: 'hammer', label: t('dock.build'), onClick: () => { openPanel('build', t('build.title')); renderBuild(); } },
     { name: 'residents', icon: 'people', label: t('dock.residents'), onClick: () => { openPanel('residents', t('residents.title')); renderInvites(); } },
     { name: 'birthdays', icon: 'cake', label: t('dock.birthdays'), badge: 'badge-bday', onClick: () => openPanel('birthdays', t('bday.title')) },
+    { name: 'me', icon: 'user', label: t('dock.me'), onClick: openMe },
   ];
 }
 
@@ -361,7 +389,12 @@ export function setupOwner(id, reloadIsland) {
   mailbox = setupMailbox({ label: t('mailbox.ownerAria'), name: t('mailbox'), onClick: openMail });
   setupGuestbookBoard(() => openYearbook(ctx()));
   setupGuestbook(ctx());
-  onResidentTap((r) => { if (!r.is_owner) openCare(r.id); });
+  onResidentTap((r) => { if (r.is_owner) openMe(); else openCare(r.id); });
+  setupTask(ctx);
+  setupPresents(ctx, openToday);
+  $('me-edit-look').addEventListener('click', openLook);
+  $('task-shares').hidden = false;
+  $('task-shares').addEventListener('click', () => { openPanel('shares', t('shares.title')); renderShares(); });
   setupBirthdays(ctx());
 
   setupRename();
@@ -411,6 +444,11 @@ export function renderOwner(next) {
   renderResidents();
   renderBirthdays(ctx());
   if (careFor) renderCare();
+  renderTask();
+  renderPresents({ hud: false });
+  if (panelIsOpen('me')) renderMe();
+  const meBtn = document.querySelector('#dock [data-open="me"]');
+  if (meBtn) meBtn.hidden = !state.me;
   if (panelIsOpen('build')) renderBuild();
   if (panelIsOpen('building')) renderBuildingPanel();
   if (state.unread !== lastUnread && panelIsOpen('mail')) renderLetters().catch(() => {});
@@ -424,5 +462,5 @@ export function pollOwner() {
 
 export const ownerLabels = {
   nameOf: (r) => (r.is_owner ? t('ownerTag', { name: r.nickname }) : r.nickname),
-  tapLabel: (r) => (r.is_owner ? `${r.nickname} (${t('you')})` : t('tap.play', { name: r.nickname })),
+  tapLabel: (r) => (r.is_owner ? t('tap.me', { name: r.nickname }) : t('tap.play', { name: r.nickname })),
 };
