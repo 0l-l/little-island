@@ -243,7 +243,8 @@ const PANELS = {
       go.onclick = () => openPanel('task', t('task.title'));
       shares.append(go);
     }
-    const open = el('button', todo() ? 'btn secondary' : 'btn', t('board.openShares'));
+    // Answers open up after you answer; past days are in there too (calendar).
+    const open = el('button', todo() ? 'btn secondary' : 'btn', todo() ? t('board.pastDays') : t('board.openShares'));
     open.type = 'button';
     open.onclick = () => openShares().catch(() => {});
     shares.append(open);

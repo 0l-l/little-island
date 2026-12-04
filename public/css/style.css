@@ -904,6 +904,11 @@ input[type="date"]:focus { outline: 3px solid var(--body-butter); outline-offset
 .share-top .mini { width: 40px; padding: 2px; }
 .share-body { margin: 8px 0 4px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .share-comments { margin-top: 8px; }
+.share-locked {
+  display: grid; gap: 8px; justify-items: start;
+  padding: 16px; border: 1.5px dashed var(--ink-soft); border-radius: 14px;
+}
+.share-locked-title { margin: 0; font: 1.1rem/1.5 var(--font-display); }
 
 /* ---------- Presents: shop & wardrobe ---------- */
 .wear-grid {

@@ -1,6 +1,7 @@
 // "Today's topic" (the board building on the map): everyone's answers to the day's question,
 // with comments under each answer, and a small calendar to look back at other
-// days (which topic it was, and what everyone said).
+// days (which topic it was, and what everyone said). You only see a day's
+// answers after answering that day's question yourself (the server enforces it).
 // Opened from the Today's topic board on the map, and from the Today panel.
 import { api } from './session.js';
 import { avatarSvg } from './avatar.js';
@@ -167,11 +168,19 @@ function render() {
   topic.append(el('p', 'share-topic-q', data.prompts[0][t.lang()]));   // one question a day
   root.append(topic);
 
-  if (isToday && !data.answeredToday && ctx().state.me) {
-    const go = el('button', 'btn secondary', t('shares.answerToo'));
-    go.type = 'button';
-    go.onclick = () => openPanel('task', t('task.title'));
-    root.append(go);
+  // Answer first: until you've answered that day's question, the answers stay hidden.
+  if (data.locked) {
+    const lock = el('div', 'share-locked');
+    lock.append(el('p', 'share-locked-title', isToday ? t('shares.lockedToday') : t('shares.lockedPast')));
+    if (data.count) lock.append(el('p', 'muted small', t('shares.lockedCount', { n: data.count })));
+    if (isToday) {
+      const go = el('button', 'btn', t('shares.answerToo'));
+      go.type = 'button';
+      go.onclick = () => openPanel('task', t('task.title'));
+      lock.append(go);
+    }
+    root.append(lock);
+    return;
   }
 
   const list = el('ul', 'share-list');

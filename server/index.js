@@ -39,6 +39,12 @@ function promptFor(island, day) {
   const custom = db.dayQuestion(island.id, day);
   return custom ? { id: `custom:${day}`, en: custom, zh: custom } : withPerson(island, basePrompt(island.id, day), day);
 }
+// Did this person answer that day's one question?
+function answeredTopic(island, residentId, day) {
+  const a = db.answerFor(residentId, day);
+  return !!a && a.prompt_id === promptFor(island, day).id;
+}
+
 function promptById(island, id, day) {
   if (id?.startsWith('custom:')) {
     const body = db.dayQuestion(island.id, id.slice(7));
@@ -558,7 +564,12 @@ const routes = [
     const comments = db.dayAnswerComments(island.id, day);
     // One topic per day: answers to any other question are not shown.
     const topic = promptFor(island, day);
-    const answers = db.dayAnswers(island.id, day).filter((a) => a.prompt_id === topic.id).map((a) => ({
+    // Answer first: you see (and comment on) a day's answers only if you answered
+    // that day's question yourself. An owner without an avatar can't answer, so
+    // they always see everything (and can tidy up comments).
+    const locked = !!mine && !answeredTopic(island, mine, day);
+    const onTopic = db.dayAnswers(island.id, day).filter((a) => a.prompt_id === topic.id);
+    const answers = (locked ? [] : onTopic).map((a) => ({
       id: a.id,
       prompt: promptById(island, a.prompt_id, day),
       body: a.body,
@@ -581,7 +592,7 @@ const routes = [
       .map((r) => ({ day: r.day, n: r.n }));
     const mineToday = mine ? db.answerFor(mine, today) : null;
     sendJson(res, 200, {
-      today, day, prompts: [topic], answers, days,
+      today, day, prompts: [topic], answers, days, locked, count: onTopic.length,
       answeredToday: !!mineToday && mineToday.prompt_id === promptFor(island, today).id,
     });
   }],
@@ -600,9 +611,10 @@ const routes = [
     const who = requireMember(req, island);
     const answer = db.answerById(Number(aid));
     if (!answer || answer.island_id !== island.id) throw new HttpError(404, 'noAnswer');
+    const author = who.role === 'owner' ? db.ownerResident(island.id)?.id ?? null : who.residentId;
+    if (author && !answeredTopic(island, author, answer.day)) throw new HttpError(403, 'answerFirst');
     const body = cleanLong((await readJson(req)).body, RULES.commentMaxLength);
     if (!body) throw new HttpError(400, 'commentRequired');
-    const author = who.role === 'owner' ? db.ownerResident(island.id)?.id ?? null : who.residentId;
     const cid = newId(8);
     db.addAnswerComment(cid, island.id, answer.id, author, body);
     sendJson(res, 201, { id: cid });

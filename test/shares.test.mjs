@@ -169,3 +169,36 @@ test('questions about "the owner" name a random person on the island instead', a
   const o = (await srv.api('GET', `/api/islands/${A.id}`, { token: A.owner })).data.todayTopic;
   assert.deepEqual(a, o);
 });
+
+test("you see and join a day's answers only after answering that day's question", async () => {
+  const A = await islandWithInvite(srv.api, 'Answer First');
+  const ann = await moveIn(A, 'Ann');
+  const amy = await moveIn(A, 'Amy');
+  const board = (who, q = '') => srv.api('GET', `/api/islands/${A.id}/answers${q}`, { token: who.token ?? who.owner });
+  await srv.api('POST', `/api/islands/${A.id}/task`, { token: ann.token, body: { body: 'Ann secret' } });
+
+  // Amy hasn't answered: locked, no answer text, just how many answered.
+  const locked = (await board(amy)).data;
+  assert.equal(locked.locked, true);
+  assert.deepEqual(locked.answers, []);
+  assert.equal(locked.count, 1);
+  assert.ok(!JSON.stringify(locked).includes('Ann secret'), 'the answer text is not sent at all');
+
+  // ...and she can't comment either.
+  const annAnswer = (await board(ann)).data.answers[0].id;
+  const c = await srv.api('POST', `/api/islands/${A.id}/answers/${annAnswer}/comments`, { token: amy.token, body: { body: 'peek' } });
+  assert.equal(c.status, 403);
+
+  // After answering, everything opens up.
+  await srv.api('POST', `/api/islands/${A.id}/task`, { token: amy.token, body: { body: 'Amy too' } });
+  const open = (await board(amy)).data;
+  assert.equal(open.locked, false);
+  assert.deepEqual(open.answers.map((a) => a.body), ['Ann secret', 'Amy too']);
+  assert.equal((await srv.api('POST', `/api/islands/${A.id}/answers/${annAnswer}/comments`, { token: amy.token, body: { body: 'hi' } })).status, 201);
+
+  // A past day you didn't answer stays closed; an owner without an avatar sees everything.
+  assert.equal((await board(amy, '?day=2026-01-05')).data.locked, true);
+  const owner = (await board(A)).data;
+  assert.equal(owner.locked, false);
+  assert.equal(owner.answers.length, 2);
+});
