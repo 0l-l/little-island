@@ -358,6 +358,7 @@ body.phase-night .bldg .window, body.phase-dusk .bldg .window { fill: var(--wind
 .bldg .name {
   display: inline-block; margin-top: -4px;
   font: 1rem var(--font-display); line-height: 1.3; padding: 0 10px;
+  white-space: nowrap;
   border: 1.5px solid var(--ink); border-radius: var(--wobble);
   background: var(--paper); color: var(--ink);
 }
@@ -688,6 +689,9 @@ input[type="date"]:focus { outline: 3px solid var(--body-butter); outline-offset
 .guestbook-board { width: 230px; z-index: 240; }
 .guestbook-board .name { font-size: 1.15rem; background: var(--body-butter); }
 .guestbook-board.has-new .name { background: var(--danger); color: #fff; }
+/* Today's topic: today's question still to answer */
+.bldg.has-todo .name { background: var(--danger); color: #fff; }
+.share-todo { margin: 2px 0 4px; color: var(--danger); font-weight: 600; }
 
 .yearbook { place-items: start center; padding: 24px 16px; }
 .yb-book {

@@ -165,7 +165,6 @@ function render() {
   const topic = el('div', 'share-topic paper');
   topic.append(el('span', 'share-topic-label', isToday ? t('shares.todayTopic') : t('shares.dayTopic', { day: data.day })));
   topic.append(el('p', 'share-topic-q', data.prompts[0][t.lang()]));   // one question a day
-  topic.append(el('span', 'muted small', t('shares.count', { n: data.answers.length })));
   root.append(topic);
 
   if (isToday && !data.answeredToday && ctx().state.me) {

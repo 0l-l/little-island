@@ -80,13 +80,16 @@ export function buildingArt(kind, state = {}, garden = { goal: 6 }) {
 }
 
 // ---------- On the map ----------
+// Today's question still waiting for me? (An owner without an avatar has none.)
+const todo = () => !!ctx.state.task && !ctx.state.task.answer;
+
 function nameFor(kind, state) {
   if (kind === 'garden') {
     const goal = ctx.state.garden.goal;
     const w = state.water || 0;
     return w >= goal ? t('bld.garden.ready') : `${t('bld.garden')} · ${w}/${goal}`;
   }
-  if (kind === 'board') return t('bld.board.shares', { n: ctx.state.answersToday ?? 0 });
+  if (kind === 'board') return todo() ? t('bld.board.todo') : t('bld.board');
   return t(`bld.${kind}`);
 }
 
@@ -117,6 +120,7 @@ export function renderBuildings(c, onTap) {
       entry.stateKey = key;
     }
     entry.node.querySelector('.name').textContent = nameFor(b.kind, b.state);
+    entry.node.classList.toggle('has-todo', b.kind === 'board' && todo());
     entry.node.setAttribute('aria-label', t(`bld.${b.kind}.aria`));
     if (!entry.node.classList.contains('moving')) {
       placeAt(entry.node, b);
@@ -231,8 +235,15 @@ const PANELS = {
     const shares = el('div', 'share-topic paper');
     shares.append(el('span', 'share-topic-label', t('shares.todayTopic')));
     shares.append(el('p', 'share-topic-q', ctx.state.todayTopic[t.lang()]));
-    shares.append(el('span', 'muted small', t('shares.count', { n: ctx.state.answersToday ?? 0 })));
-    const open = el('button', 'btn', t('board.openShares'));
+    if (todo()) {
+      // Not answered yet: say so, and go straight to the question.
+      shares.append(el('p', 'share-todo', t('board.todo')));
+      const go = el('button', 'btn', t('shares.answerToo'));
+      go.type = 'button';
+      go.onclick = () => openPanel('task', t('task.title'));
+      shares.append(go);
+    }
+    const open = el('button', todo() ? 'btn secondary' : 'btn', t('board.openShares'));
     open.type = 'button';
     open.onclick = () => openShares().catch(() => {});
     shares.append(open);
