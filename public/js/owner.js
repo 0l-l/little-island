@@ -415,6 +415,7 @@ export function renderOwner(next) {
   renderBirthdays(ctx());
   if (careFor) renderCare();
   renderTask();
+  refreshShares();
   renderPresents({ hud: false });
   if (panelIsOpen('me')) renderMe();
   const meBtn = document.querySelector('#dock [data-open="me"]');
@@ -427,7 +428,6 @@ export function renderOwner(next) {
 
 export function pollOwner() {
   if (panelIsOpen('residents')) renderInvites().catch(() => {});
-  refreshShares();
 }
 
 export const ownerLabels = {

@@ -1,7 +1,7 @@
-// Daily shares on the notice board: everyone's answers to the day's question,
+// "Today's topic" (the board building on the map): everyone's answers to the day's question,
 // with comments under each answer, and a small calendar to look back at other
 // days (which topic it was, and what everyone said).
-// Opened from the notice board on the map, and from the Today panel.
+// Opened from the Today's topic board on the map, and from the Today panel.
 import { api } from './session.js';
 import { avatarSvg } from './avatar.js';
 import { icon } from './sketch.js';
@@ -187,7 +187,7 @@ function render() {
   root.append(list);
 }
 
-// Keep the label on the notice board fresh; reload only if nothing is being typed.
+// Reload the open panel (e.g. after the owner changes today's question), unless someone is typing.
 export function refreshShares() {
   if (!panelIsOpen('shares') || !data) return;
   const typing = [...document.querySelectorAll('#shares-body input')].some((i) => i.value || i === document.activeElement);

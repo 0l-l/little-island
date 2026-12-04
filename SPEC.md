@@ -48,9 +48,9 @@ Daily questions are in `server/tasks.js`: 40 small, random, friendship-flavored 
 
 **The owner can ask their own question for today** (Today panel → “Ask a different question today”, tap twice to confirm). Everyone gets it instead, and today’s answers and their comments are cleared. The coins those answers paid are taken back (resident wallet −10, island −20 each, never below 0), so answering the new question pays again. Stored in `day_questions`; answers point to it as prompt id `custom:<day>`.
 
-### Daily shares on the notice board
+### Today’s topic (the board building)
 
-Answers are no longer just for the owner: everyone on the island reads them on the **notice board**. Its label on the map shows how many answered today (“Notice board · 3 today”). Tapping it shows today’s topic and a **Read everyone’s answers** button (the Today panel has the same button, so it works before the board is built). The shares panel has a small month **calendar** (days with answers have a dot; future days are off), the day’s **topic**, and every **answer** with a comment thread under it. Anyone on the island can comment; you can delete your own comment, and the owner can delete any. Code: `public/js/shares.js`.
+Answers are no longer just for the owner: everyone on the island reads them on the **Today’s topic** board (the building formerly called the notice board; its key in code is still `board`). Its label on the map shows how many answered today (“Today’s topic · 3 answers”). Tapping it shows today’s question (`todayTopic` in the island view, the same for everyone, including the owner’s own question), the owner’s notices below it, and a **Read everyone’s answers** button (the Today panel has the same button, so it works before the board is built). The **Today’s topic** panel has a small month **calendar** (days with answers have a dot; future days are off), the day’s **topic**, and every **answer** with a comment thread under it. Anyone on the island can comment; you can delete your own comment, and the owner can delete any. Code: `public/js/shares.js`.
 
 ## Guestbook (the heart of the game)
 
@@ -203,7 +203,7 @@ Errors: `{ error: "<message in the request language>", code: "<key>" }`.
 
 **Island view** (`GET /api/islands/:id`):
 
-- Everyone: `island`, `role`, `me`, `level`, `world {w,h}`, `day { today, timeZone, endsAt }`, `residents` (each with `avatar`, `mood`, `birthday`, `daysToBirthday`, `signed`), `buildings [{ kind, x, y, state }]`, `notices`, and the catalog: `careKinds`, `buildingKinds`, `cafe`, `gifts`, `garden`, `rules`.
+- Everyone: `island`, `role`, `me`, `level`, `world {w,h}`, `day { today, timeZone, endsAt }`, `residents` (each with `avatar`, `mood`, `birthday`, `daysToBirthday`, `signed`), `buildings [{ kind, x, y, state }]`, `notices`, `answersToday`, `todayTopic {id,en,zh}`, and the catalog: `careKinds`, `buildingKinds`, `cafe`, `gifts`, `garden`, `rules`.
 - Owner adds (plus `task`, `wallet`, `inventory`, `newPresents` once they have an avatar): `coins`, `energy {value,max,nextPointAt}`, `unread`, `guestbookNew`, `answersToday`, `friendCount`, and per friend `link`, `doneToday`, `drinkToday`, `giftToday`, `nearBirthday`.
 - Resident adds: `myLink`, `welcome { cares, treats }`, `ownerResponse { reply, heart, newReply, newHeart, reply_at }`, `recentCares`, `recentTreats`, `myLetters`, `nudgeAvailableAt`, `task { prompt{id,en,zh}, answer }`, `wateredToday`, `wallet`, `inventory [{ item, n, at }]`, `newPresents [{ id, item, from, at }]`. Every resident in `residents` also has `worn { slot: item }`.
 

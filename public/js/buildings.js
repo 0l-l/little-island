@@ -227,10 +227,10 @@ function emptyFriends(list) {
 
 const PANELS = {
   board(body) {
-    // Daily shares live on the notice board: today's topic and everyone's answers.
+    // "Today's topic" (the board building): today's question and everyone's answers.
     const shares = el('div', 'share-topic paper');
     shares.append(el('span', 'share-topic-label', t('shares.todayTopic')));
-    if (ctx.state.task) shares.append(el('p', 'share-topic-q', ctx.state.task.prompt[t.lang()]));
+    shares.append(el('p', 'share-topic-q', ctx.state.todayTopic[t.lang()]));
     shares.append(el('span', 'muted small', t('shares.count', { n: ctx.state.answersToday ?? 0 })));
     const open = el('button', 'btn', t('board.openShares'));
     open.type = 'button';

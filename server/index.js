@@ -219,6 +219,7 @@ function islandView(island, who) {
     day: { today, timeZone: tz, endsAt: new Date(dayEndsAt(tz)).toISOString() },
     residents,
     answersToday: db.answersToday(island),
+    todayTopic: promptFor(island, today),   // the island's question today (same for everyone)
     buildings,
     notices: buildings.some((b) => b.kind === 'board')
       ? db.listNotices(island.id).map((n) => ({ id: n.id, body: n.body, at: iso(n.created_at) }))
