@@ -4,7 +4,7 @@ CMU 15-114 Project 3. Status: **v0.8** (a living yearbook: guestbook + signature
 
 **Positioning: a living yearbook for graduation.** Like the autograph books friends passed around before going separate ways — but alive. You create an island; friends move in, **leave you a message and a signature in the guestbook**, and keep living on the island after everyone has left.
 
-Little Island is a phone-friendly web game. You create an island on your device, and **that device is the owner**. The owner sends single-use invite links; a friend opens one, makes a little resident (nickname, birthday and a detailed look), **writes a message to the owner with an optional hand-drawn signature**, and moves in. The messages live on the island’s **guestbook board**, which opens as a yearbook of note cards. Residents wander around and wave when tapped.
+Little Island is a phone-friendly web game. You create an island on your device, and **that device is the owner**. The owner sends single-use invite links; a friend opens one, makes a little resident (nickname, an optional birthday without a year, and a detailed look), **writes a message to the owner with an optional hand-drawn signature**, and moves in. The messages live on the island’s **guestbook board**, which opens as a yearbook of note cards. Residents wander around and wave when tapped.
 
 Every day each resident gets a small friendship **question** (e.g. “What was your first impression of the island owner?”). Answering earns the owner **coins**. The owner spends coins on **buildings** — each with its own interaction — and can **expand** the island once 5 friends live there. The owner also **plays with residents** (costs energy, raises their mood). Everyone can see the island’s **birthdays** with reminders. The light changes with the viewer’s time of day. The UI is in **English by default** with a **中文** switch.
 
@@ -140,12 +140,12 @@ Drinks and gifts also appear on the resident’s **welcome-back screen**, next t
 
 1. **Create island** on `/` → `POST /api/islands { name, timeZone }` → owner token saved → `/i/:id`. The owner can rename it later with the pencil next to the name (`PATCH /api/islands/:id`); residents see the new name on their next refresh.
 2. **Invite**: Residents panel → optional “Who is it for?” note (≤ 30 characters, only the owner sees it) → “New invite link” → `/join/<code>`, copy or take back. Pending links are listed newest first with their note and creation time; after a friend moves in, their resident row keeps “invite: {note}” so the owner can tell who came from which link.
-3. **Move in**: friend opens the link → nickname, **birthday (required)**, look (4 tabs) → **guestbook message (required) + optional signature** → `POST /api/invites/:code/accept` → resident token saved → `/i/:id`. Reopening the link later (any device) → “Welcome back” → `POST /api/invites/:code/resume`.
+3. **Move in**: friend opens the link → nickname, **birthday (optional: month + day, no year)**, look (4 tabs) → **guestbook message (required) + optional signature** → `POST /api/invites/:code/accept` → resident token saved → `/i/:id`. Reopening the link later (any device) → “Welcome back” → `POST /api/invites/:code/resume`.
 4. **Daily question** (everyone with an avatar, Today): answer → `POST /api/islands/:id/task` → island +20 coins, and the person who answered +10 wallet coins. The Today button has a dot until answered. Everyone reads the answers on the notice board (Daily shares), by day.
 5. **Build** (owner): buy → appears on the map → optional move → each building’s panel as above.
 6. **Play** (owner): tap a resident → three cares with energy cost and status (available / done today / not enough energy / mood full).
 7. **Welcome back** (resident): first load shows everything since their last visit (cares, drinks, gifts) with the mood gained; “Enter the island” marks it seen.
-8. **Birthdays** (everyone): list sorted by the next birthday (“Today!”, “Tomorrow”, “in N days”, “turns N”). The dock badge counts birthdays within 7 days. Anyone who lives on the island can edit their own birthday at the bottom of the panel.
+8. **Birthdays** (everyone): list sorted by the next birthday (“Today!”, “Tomorrow”, “in N days”). Only people who shared a birthday are listed; there is no year, so no age. The dock badge counts birthdays within 7 days. Anyone who lives on the island can set, change or clear their own birthday (month + day pickers) at the bottom of the panel.
 9. **Mail**: residents write letters or send a play-with-me reminder (once an hour). Opening the mailbox marks letters read; residents see “Read by owner”.
 10. **Expand** (owner, Build): when 5 friends live there and the owner has 500 coins → the island grows to level 2.
 11. **Move out** (owner): removes the resident, all their device tokens and their return link.
@@ -174,8 +174,8 @@ JSON in and out. Calls that need an identity send `Authorization: Bearer <token>
 | DELETE | `/api/islands/:id/guestbook/comments/:cid` | author, or owner | – | `{ ok }`; someone else’s `403`, missing `404` |
 | POST | `/api/islands/:id/guestbook/:rid/reply` | owner | `{ reply }` (empty removes) | `{ ok }` |
 | POST | `/api/islands/:id/avatar` | resident / owner (own avatar) | `{ avatar }` | `{ ok }` |
-| POST | `/api/islands/:id/owner-resident` | owner | `{ nickname, birthday, avatar }` | `201 { resident }` |
-| POST | `/api/islands/:id/birthday` | owner (own avatar) / resident | `{ birthday }` | `{ ok }` |
+| POST | `/api/islands/:id/owner-resident` | owner | `{ nickname, birthday?, avatar }` (birthday `MM-DD` or empty) | `201 { resident }` |
+| POST | `/api/islands/:id/birthday` | owner (own avatar) / resident | `{ birthday }` (`MM-DD`, or `''` to remove) | `{ ok }`; not a real date `400` |
 | DELETE | `/api/islands/:id/residents/:rid` | owner | – | `{ ok }` |
 | POST | `/api/islands/:id/residents/:rid/care` | owner | `{ kind: walk\|snack\|pat }` | `201 { mood, energy }`; done today / mood full / no energy `409` |
 | POST | `/api/islands/:id/residents/:rid/drink` | owner | `{ item: latte\|cocoa\|tea }` | `201 { mood, coins }`; café not built / already today / not enough coins `409` |
@@ -200,7 +200,7 @@ JSON in and out. Calls that need an identity send `Authorization: Bearer <token>
 | POST | `/api/islands/:id/letters/read` | owner | – | `{ ok }` |
 | GET/POST/DELETE | `/api/islands/:id/invites[/:code]` | owner | POST: `{ label? }` | list (`code, label, created_at`) / create / take back |
 | GET | `/api/invites/:code` | – | – | `{ state: open\|used, island, resident }`; dead `410` |
-| POST | `/api/invites/:code/accept` | – | `{ nickname, birthday, avatar, message, signature? }` | `201 { islandId, resident, residentToken }` |
+| POST | `/api/invites/:code/accept` | – | `{ nickname, birthday?, avatar, message, signature? }` | `201 { islandId, resident, residentToken }` |
 | POST | `/api/invites/:code/resume` | – | – | `{ islandId, resident, residentToken }` |
 
 Errors: `{ error: "<message in the request language>", code: "<key>" }`.
@@ -213,7 +213,7 @@ Errors: `{ error: "<message in the request language>", code: "<key>" }`.
 
 ## Data model
 
-SQLite schema version is in `PRAGMA user_version` (now **15**). New databases start from the v2 schema and run every migration, so there is one path to the current schema; existing data is kept (`server/db.js`).
+SQLite schema version is in `PRAGMA user_version` (now **16**). New databases start from the v2 schema and run every migration, so there is one path to the current schema; existing data is kept (`server/db.js`).
 
 ```sql
 islands (id PK, name, owner_token_hash, created_at,
@@ -222,7 +222,7 @@ islands (id PK, name, owner_token_hash, created_at,
          guestbook_seen_at)                              -- v7
 residents (id PK, island_id → islands, nickname, avatar JSON, is_owner, created_at,
            mood, mood_updated_at, last_seen_at,       -- v4
-           birthday 'YYYY-MM-DD',                     -- v6
+           birthday 'MM-DD' or NULL,                  -- v6; v16 dropped the year and made it optional
            message, signature (PNG data URL), signed_at,  -- v7 guestbook
            owner_reply, owner_reply_at, owner_heart, owner_heart_at)  -- v8
 resident_sessions (token_hash PK, resident_id → residents, created_at)          -- v3
@@ -240,7 +240,7 @@ day_questions (island_id, day, body, created_at; PK island_id+day)  -- v15, the 
 -- v13 also adds residents.wallet (coins) and residents.worn (JSON { slot: item })
 ```
 
-Money and once-a-day rules run inside transactions in `db.js`, so double taps cannot spend twice. Residents who moved in before v6 have no birthday until they add one in **Birthdays**; residents from before v7 are prompted to sign the guestbook. Guestbook timestamps use millisecond precision so “new since last opened” is exact.
+Money and once-a-day rules run inside transactions in `db.js`, so double taps cannot spend twice. Birthdays are optional and have no year (v16 turned stored `YYYY-MM-DD` into `MM-DD`; `YYYY-MM-DD` sent by an old page is accepted and the year dropped); residents from before v7 are prompted to sign the guestbook. Guestbook timestamps use millisecond precision so “new since last opened” is exact.
 
 `localStorage` keys: `little-island:owner:<id>`, `little-island:resident:<id>`, `little-island:islands`, `little-island:lang`.
 

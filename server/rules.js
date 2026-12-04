@@ -154,19 +154,23 @@ export function dayEndsAt(tz, now = Date.now()) {
 }
 
 // ---------- Birthdays ----------
-export function validBirthday(s) {
-  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
-  const [y, m, d] = s.split('-').map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d));
-  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
-  const thisYear = new Date().getUTCFullYear();
-  if (y < 1900 || y > thisYear) return null;
-  return s;
+// Birthdays are optional and have no year: stored as "MM-DD".
+// Returns "MM-DD", '' for "no birthday" (empty/missing), or null if invalid.
+// "YYYY-MM-DD" from older pages is accepted and the year dropped.
+export function parseBirthday(s) {
+  if (s == null || s === '') return '';
+  if (typeof s !== 'string') return null;
+  const m = /^(?:\d{4}-)?(\d{2})-(\d{2})$/.exec(s.trim());
+  if (!m) return null;
+  const month = Number(m[1]), day = Number(m[2]);
+  const date = new Date(Date.UTC(2000, month - 1, day));   // 2000 is a leap year: Feb 29 is fine
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${m[1]}-${m[2]}`;
 }
 
-// Days from `today` ("YYYY-MM-DD") until the next birthday (0 = today).
+// Days from `today` ("YYYY-MM-DD") until the next birthday ("MM-DD") (0 = today).
 export function daysUntilBirthday(birthday, today) {
-  const [, bm, bd] = birthday.split('-').map(Number);
+  const [bm, bd] = birthday.split('-').slice(-2).map(Number);
   const [ty, tm, td] = today.split('-').map(Number);
   const t = Date.UTC(ty, tm - 1, td);
   const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;

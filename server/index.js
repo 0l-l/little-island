@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { openDb } from './db.js';
 import {
   RULES, CARE_KINDS, BUILDINGS, CAFE, GIFTS, GARDEN, WEARABLES, WEAR_SLOTS,
-  sqlTimeMs, validTimeZone, validBirthday, dayEndsAt, daysUntilBirthday, nearBirthday,
+  sqlTimeMs, validTimeZone, parseBirthday, dayEndsAt, daysUntilBirthday, nearBirthday,
 } from './rules.js';
 import { promptFor as basePrompt, promptById as basePromptById, hash as dayHash } from './tasks.js';
 
@@ -353,9 +353,9 @@ const routes = [
     const body = await readJson(req);
     const nickname = cleanText(body.nickname, 16);
     if (!nickname) throw new HttpError(400, 'nicknameRequired');
-    const birthday = validBirthday(body.birthday);
-    if (!birthday) throw new HttpError(400, 'birthdayRequired');
-    const resident = db.addOwnerResident(newId(8), island.id, nickname, cleanAvatar(body.avatar), birthday);
+    const birthday = parseBirthday(body.birthday);   // optional, no year
+    if (birthday === null) throw new HttpError(400, 'birthdayInvalid');
+    const resident = db.addOwnerResident(newId(8), island.id, nickname, cleanAvatar(body.avatar), birthday || null);
     sendJson(res, 201, { resident });
   }],
 
@@ -365,9 +365,9 @@ const routes = [
     const who = requireMember(req, island);
     const rid = who.role === 'owner' ? db.ownerResident(island.id)?.id : who.residentId;
     if (!rid) throw new HttpError(404, 'noResident');
-    const birthday = validBirthday((await readJson(req)).birthday);
-    if (!birthday) throw new HttpError(400, 'birthdayRequired');
-    db.setBirthday(rid, birthday);
+    const birthday = parseBirthday((await readJson(req)).birthday);   // '' removes it
+    if (birthday === null) throw new HttpError(400, 'birthdayInvalid');
+    db.setBirthday(rid, birthday || null);
     sendJson(res, 200, { ok: true });
   }],
 
@@ -744,13 +744,13 @@ const routes = [
     const body = await readJson(req, BIG_BODY);
     const nickname = cleanText(body.nickname, 16);
     if (!nickname) throw new HttpError(400, 'nicknameRequired');
-    const birthday = validBirthday(body.birthday);
-    if (!birthday) throw new HttpError(400, 'birthdayRequired');
+    const birthday = parseBirthday(body.birthday);   // optional, no year
+    if (birthday === null) throw new HttpError(400, 'birthdayInvalid');
     const msg = cleanMessage(body.message);
     const signature = cleanSignature(body.signature);
     const residentToken = newSecret();
     const result = check(
-      db.acceptInvite(code, newId(8), nickname, cleanAvatar(body.avatar), birthday, msg, signature, hash(residentToken)), 410);
+      db.acceptInvite(code, newId(8), nickname, cleanAvatar(body.avatar), birthday || null, msg, signature, hash(residentToken)), 410);
     sendJson(res, 201, { ...result, residentToken });
   }],
   // Return visit with the same link (any device): sign this device in as that resident.

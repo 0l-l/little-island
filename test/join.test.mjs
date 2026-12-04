@@ -16,8 +16,8 @@ test('bad join data is rejected; messy data is cleaned; a message can be edited 
     ['empty nickname', { nickname: '   ' }],
     ['missing message', { message: '' }],
     ['whitespace-only message', { message: '  \n ' }],
-    ['impossible birthday', { birthday: '2004-02-30' }],
-    ['birthday in the future', { birthday: `${new Date().getUTCFullYear() + 1}-01-01` }],
+    ['impossible birthday', { birthday: '02-30' }],
+    ['no such month', { birthday: '13-01' }],
     ['wrong birthday format', { birthday: '15/03/2004' }],
     ['signature that is not a PNG data URL', { signature: 'data:image/svg+xml;base64,PHN2Zz4=' }],
     ['signature with script in it', { signature: 'data:image/png;base64,<script>' }],
@@ -104,4 +104,30 @@ test('a failed submit can be retried with the same invite link; invites can be n
   const rinView = await srv.api('GET', `/api/islands/${id}`, { token: joined.data.residentToken });
   assert.ok(!JSON.stringify(rinView.data).includes('my roommate'), 'residents never see invite labels');
   assert.equal((await srv.api('GET', `/api/islands/${id}/invites`, { token: joined.data.residentToken })).status, 403);
+});
+
+test('birthday is optional and has no year', async () => {
+  const join = async (birthday) => {
+    const { id, owner, code } = await islandWithInvite(srv.api);
+    const body = joinBody({ nickname: 'B' });
+    if (birthday === undefined) delete body.birthday; else body.birthday = birthday;
+    const r = await srv.api('POST', `/api/invites/${code}/accept`, { body });
+    assert.equal(r.status, 201, `birthday ${JSON.stringify(birthday)} should be accepted`);
+    const view = await srv.api('GET', `/api/islands/${id}`, { token: owner });
+    return { r, me: view.data.residents[0], id, token: r.data.residentToken };
+  };
+  assert.equal((await join(undefined)).me.birthday, null, 'no birthday at all');
+  assert.equal((await join('')).me.birthday, null, 'left empty');
+  const md = await join('03-15');
+  assert.equal(md.me.birthday, '03-15');
+  assert.equal(typeof md.me.daysToBirthday, 'number');
+  assert.equal((await join('2004-02-29')).me.birthday, '02-29', 'a year from an older page is dropped');
+
+  // A birthday can be changed or removed later.
+  const set = (b) => srv.api('POST', `/api/islands/${md.id}/birthday`, { token: md.token, body: { birthday: b } });
+  assert.equal((await set('12-25')).status, 200);
+  assert.equal((await set('02-31')).status, 400);
+  assert.equal((await set('')).status, 200);
+  const after = await srv.api('GET', `/api/islands/${md.id}`, { token: md.token });
+  assert.equal(after.data.residents[0].birthday, null);
 });

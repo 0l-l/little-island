@@ -31,7 +31,7 @@ const EN = {
 
   // maker
   'maker.nickname': 'Nickname', 'maker.nicknamePlaceholder': 'What friends call you',
-  'maker.birthday': 'Birthday', 'maker.color': 'Color', 'maker.hat': 'Hat',
+  'maker.birthday': 'Birthday (optional, no year)', 'maker.color': 'Color', 'maker.hat': 'Hat',
   'color.peach': 'Peach', 'color.mint': 'Mint', 'color.sky': 'Sky', 'color.lilac': 'Lilac', 'color.butter': 'Butter', 'color.rose': 'Rose',
   'hat.none': 'None', 'hat.leaf': 'Leaf', 'hat.beanie': 'Beanie', 'hat.bow': 'Bow',
 
@@ -119,9 +119,9 @@ const EN = {
 
   // birthdays
   'rename.aria': 'Rename this island', 'rename.title': 'Rename island', 'rename.label': 'Island name', 'rename.about': 'Up to 30 characters. Everyone on the island sees the new name.', 'rename.save': 'Save name', 'rename.saved': 'Renamed to “{name}”.',
-  'bday.title': 'Birthdays', 'bday.about': 'Everyone on the island. Birthdays within a week get a reminder.',
+  'bday.title': 'Birthdays', 'bday.about': 'Birthdays people chose to share. Ones within a week get a reminder.',
   'bday.none': 'No birthdays yet.', 'bday.today': 'Today!', 'bday.tomorrow': 'Tomorrow', 'bday.inDays': 'in {n} days', 'bday.turns': 'turns {n}',
-  'bday.banner': "Today is {names}'s birthday!", 'bday.sendGift': 'Send a gift', 'bday.mine': 'My birthday', 'bday.saved': 'Saved.',
+  'bday.banner': "Today is {names}'s birthday!", 'bday.sendGift': 'Send a gift', 'bday.mine': 'My birthday (optional)', 'bday.month': 'Month', 'bday.day': 'Day', 'bday.noMonth': 'Month…', 'bday.noDay': 'Day…', 'bday.dayN': '{n}', 'bday.saved': 'Saved.',
 
   // resident: task
   'shares.count': '{n} answers', 'shares.todayTopic': "Today's question", 'shares.dayTopic': 'Topic on {day}',
@@ -245,7 +245,7 @@ const ZH = {
   'join.dead': '这个链接用不了了',
 
   'maker.nickname': '昵称', 'maker.nicknamePlaceholder': '朋友们怎么叫你',
-  'maker.birthday': '生日', 'maker.color': '身体颜色', 'maker.hat': '帽子',
+  'maker.birthday': '生日（选填，不用填年份）', 'maker.color': '身体颜色', 'maker.hat': '帽子',
   'color.peach': '蜜桃', 'color.mint': '薄荷', 'color.sky': '天空', 'color.lilac': '丁香', 'color.butter': '奶油', 'color.rose': '玫瑰',
   'hat.none': '不戴', 'hat.leaf': '叶子', 'hat.beanie': '毛线帽', 'hat.bow': '蝴蝶结',
 
@@ -324,9 +324,9 @@ const ZH = {
   'movein.title': '你也搬进来', 'movein.about': '捏一个自己的小人，和朋友们住在一起。', 'movein.btn': '搬进来',
 
   'rename.aria': '给小岛改名', 'rename.title': '给小岛改名', 'rename.label': '小岛名字', 'rename.about': '最多 30 个字。岛上每个人都会看到新名字。', 'rename.save': '保存名字', 'rename.saved': '已改名为「{name}」。',
-  'bday.title': '生日', 'bday.about': '岛上每个人的生日。一周内要过生日的人会有提醒。',
+  'bday.title': '生日', 'bday.about': '大家愿意分享的生日。一周内要过生日的人会有提醒。',
   'bday.none': '还没有生日信息。', 'bday.today': '就是今天！', 'bday.tomorrow': '明天', 'bday.inDays': '还有 {n} 天', 'bday.turns': '满 {n} 岁',
-  'bday.banner': '今天是 {names} 的生日！', 'bday.sendGift': '送份礼物', 'bday.mine': '我的生日', 'bday.saved': '保存好了。',
+  'bday.banner': '今天是 {names} 的生日！', 'bday.sendGift': '送份礼物', 'bday.mine': '我的生日（选填）', 'bday.month': '月', 'bday.day': '日', 'bday.noMonth': '选择月份', 'bday.noDay': '选择日期', 'bday.dayN': '{n} 日', 'bday.saved': '保存好了。',
 
   'dock.guestbook.short': '留言', 'dock.birthdays.short': '生日', 'dock.residents.short': '居民', 'dock.task.short': '今日',
   'shares.count': '{n} 条回答', 'shares.todayTopic': '今天的问题', 'shares.dayTopic': '{day} 的话题',
@@ -462,7 +462,7 @@ export function mountLangToggle(btn) {
 }
 
 // ---------- Formatting ----------
-const locale = () => (current === 'zh' ? 'zh-CN' : 'en-US');
+export const locale = () => (current === 'zh' ? 'zh-CN' : 'en-US');
 
 export function fmtTime(isoString) {
   return new Date(isoString).toLocaleString(locale(), {
@@ -477,9 +477,10 @@ export function fmtDay(day) {
 }
 
 // Birthday "2004-03-15" → "Mar 15, 2004" / "2004年3月15日"
+// Birthdays have no year ("MM-DD"; older "YYYY-MM-DD" shows without its year).
 export function fmtBirthday(day) {
-  const [y, m, d] = day.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(locale(), { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const [m, d] = day.split('-').slice(-2).map(Number);
+  return new Date(Date.UTC(2000, m - 1, d)).toLocaleDateString(locale(), { month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
 
 // ms → "2h 10m" / "2小时10分钟"

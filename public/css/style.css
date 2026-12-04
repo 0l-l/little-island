@@ -166,6 +166,19 @@ input[type="text"], textarea {
 textarea { resize: vertical; }
 input[type="text"]:focus, textarea:focus { outline: 3px solid var(--body-butter); outline-offset: 1px; }
 
+/* Birthday: month + day pickers (no year, optional) */
+.bday-pick { display: flex; gap: 10px; flex-wrap: wrap; }
+.bday-pick select {
+  flex: 1 1 8rem; min-width: 0;
+  font: inherit; line-height: 1.6;
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 14px 18px 12px 20px / 18px 12px 20px 14px;
+  background: #fffdf7; color: var(--ink);
+}
+.bday-pick select:disabled { opacity: 0.5; }
+.bday-pick select:focus { outline: 3px solid var(--body-butter); outline-offset: 1px; }
+
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   font: 1.15rem var(--font-display);

@@ -1,21 +1,15 @@
 // Birthdays: everyone on the island can see the list, get reminders for the
 // coming days, see a banner on the day, and edit their own birthday.
+// Birthdays are optional and have no year ("MM-DD").
 import { api } from './session.js';
 import { avatarSvg } from './avatar.js';
 import { t, fmtBirthday } from './i18n.js';
 import { $, el } from './ui.js';
 import { icon } from './sketch.js';
+import { birthdayPicker } from './bday-input.js';
 
 let ctx = null; // { state, islandId, reload, onGift }
-
-const ageTurning = (birthday, daysTo) => {
-  const [y, m, d] = birthday.split('-').map(Number);
-  const now = new Date();
-  const next = new Date(now.getFullYear(), m - 1, d);
-  let age = now.getFullYear() - y;
-  if (daysTo > 0 && next < now) age += 1;   // next birthday is next calendar year
-  return age;
-};
+let picker = null; // my birthday: month + day, no year, can be empty
 
 // Residents with a birthday within the reminder window, soonest first.
 export function upcoming(state) {
@@ -61,7 +55,7 @@ export function renderBirthdays(c) {
     const info = el('div', 'grow');
     const name = r.id === state.me ? `${r.nickname} (${t('you')})` : r.nickname;
     info.append(el('strong', '', name),
-      el('span', 'muted small', `${fmtBirthday(r.birthday)} · ${t('bday.turns', { n: ageTurning(r.birthday, r.daysToBirthday) })}`));
+      el('span', 'muted small', fmtBirthday(r.birthday)));
     const when = el('span', `bday-tag ${r.daysToBirthday <= state.rules.birthdayRemindDays ? 'near' : ''}`,
       r.daysToBirthday === 0 ? t('bday.today') : r.daysToBirthday === 1 ? t('bday.tomorrow') : t('bday.inDays', { n: r.daysToBirthday }));
     li.append(pic, info, when);
@@ -71,18 +65,18 @@ export function renderBirthdays(c) {
   // Edit my own birthday (resident, or owner who has moved in).
   const me = state.residents.find((r) => r.id === state.me);
   $('bday-form').hidden = !me;
-  if (me && document.activeElement !== $('my-birthday')) $('my-birthday').value = me.birthday || '';
+  if (me && !picker.elements.includes(document.activeElement)) picker.set(me.birthday || '');
 }
 
 export function setupBirthdays(c) {
   ctx = c;
-  $('my-birthday').max = new Date().toISOString().slice(0, 10);
+  picker = birthdayPicker($('my-birthday-box'), { id: 'my-birthday' });
   $('bday-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('bday-msg').textContent = '';
     try {
       await api(`/api/islands/${ctx.islandId}/birthday`, {
-        method: 'POST', body: { birthday: $('my-birthday').value }, islandId: ctx.islandId,
+        method: 'POST', body: { birthday: picker.value() }, islandId: ctx.islandId,
       });
       $('bday-msg').textContent = t('bday.saved');
       await ctx.reload();

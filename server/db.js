@@ -9,7 +9,7 @@ import {
 } from './rules.js';
 import { normalizeAvatar } from '../public/js/avatar-options.js';
 
-const SCHEMA_VERSION = 15;
+const SCHEMA_VERSION = 16;
 
 // The v2 schema. New databases start here and then run every migration below,
 // so there is exactly one path to the current schema.
@@ -218,6 +218,10 @@ const MIGRATIONS = {
       created_at TEXT NOT NULL DEFAULT (datetime('now', 'subsec')),
       PRIMARY KEY (island_id, day)
     );
+  `,
+  // v16: birthdays are optional and have no year: "YYYY-MM-DD" becomes "MM-DD".
+  16: `
+    UPDATE residents SET birthday = substr(birthday, 6) WHERE birthday LIKE '____-__-__';
   `,
 };
 

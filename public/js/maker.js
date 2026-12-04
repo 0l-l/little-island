@@ -1,10 +1,11 @@
-// Avatar maker: nickname (+ birthday) and a tabbed look editor with live preview.
+// Avatar maker: nickname (+ optional birthday, no year) and a tabbed look editor with live preview.
 // Style options show a tiny avatar wearing that option, so they are easy to tell apart.
 // Used on /join, by the owner moving in, and by anyone editing their look later.
 import { avatarSvg } from './avatar.js';
 import { AVATAR_OPTIONS, AVATAR_DEFAULT, normalizeAvatar, randomAvatar } from './avatar-options.js';
 import { t } from './i18n.js';
 import { icon } from './sketch.js';
+import { birthdayPicker } from './bday-input.js';
 
 let makerCount = 0;
 
@@ -31,7 +32,7 @@ export function mountMaker(container, { name = true, birthday = true, avatar = n
         ${name ? `<label for="nickname-${n}" style="margin-top:0"></label>
         <input id="nickname-${n}" class="nickname" type="text" maxlength="16" required />` : ''}
         ${birthday ? `<label for="birthday-${n}" class="bday-label"></label>
-        <input id="birthday-${n}" class="birthday" type="date" required />` : ''}
+        <div class="birthday-box"></div>` : ''}
         <div class="tabs" role="tablist"></div>
         <div class="tab-panels"></div>
       </div>
@@ -42,9 +43,10 @@ export function mountMaker(container, { name = true, birthday = true, avatar = n
     $q(`label[for="nickname-${n}"]`).textContent = t('maker.nickname');
     $q('.nickname').placeholder = t('maker.nicknamePlaceholder');
   }
+  let bday = null;   // optional month + day, no year
   if (birthday) {
     $q('.bday-label').textContent = t('maker.birthday');
-    $q('.birthday').max = new Date().toISOString().slice(0, 10);
+    bday = birthdayPicker($q('.birthday-box'), { id: `birthday-${n}` });
   }
   const dice = $q('.dice');
   dice.innerHTML = icon('dice');
@@ -132,7 +134,7 @@ export function mountMaker(container, { name = true, birthday = true, avatar = n
   return {
     value: () => ({
       nickname: $q('.nickname')?.value,
-      birthday: $q('.birthday')?.value,
+      birthday: bday ? bday.value() : undefined,
       avatar: { ...choice },
     }),
     setAvatar(a) {
