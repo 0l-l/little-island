@@ -6,6 +6,7 @@ import { t, fmtTime } from './i18n.js';
 import { $, el, meterEl, openPanel } from './ui.js';
 import { placeAt, onSand, worldSize } from './stage.js';
 import { openShares } from './shares.js';
+import { openVisit } from './presents.js';
 
 const box = $('island-box');
 const lights = $('lights');
@@ -300,35 +301,41 @@ const PANELS = {
     body.append(list);
   },
 
+  // Gift shop: the same for everyone (owner too): wearable presents to buy
+  // with your own coins and give to someone. Pick a person, then try things on them.
   gifts(body) {
-    const { gifts } = ctx.state;
-    if (!isOwner()) return receivedList(body, 'gift');
-    body.append(el('p', 'note', t('gifts.about', { x: gifts.birthdayMultiplier, coins: ctx.state.coins })));
+    const { state } = ctx;
+    if (!state.me) {   // the owner hasn't made their own avatar yet
+      body.append(el('p', 'note', t('shop.needAvatar')));
+      return;
+    }
+    body.append(el('p', 'note', t('shop.wallet', { coins: state.wallet, price: state.rules.presentPrice, earn: state.rules.taskGiftCoins })));
+    body.append(el('h3', '', t('shop.pick')));
     const list = el('ul', 'list');
-    emptyFriends(list);
-    const sorted = [...friends()].sort((a, b) => (a.daysToBirthday ?? 999) - (b.daysToBirthday ?? 999));
-    for (const r of sorted) {
-      const row = el('div', 'stack-sm');
-      if (r.daysToBirthday != null) {
-        row.append(el('span', `bday-tag ${r.nearBirthday ? 'near' : ''}`,
+    const people = state.residents.filter((r) => r.id !== state.me)
+      .sort((x, y) => (x.daysToBirthday ?? 999) - (y.daysToBirthday ?? 999));
+    if (!people.length) list.append(el('li', 'muted', t('noFriendsYet')));
+    for (const r of people) {
+      const li = el('li', 'resident-row');
+      const top = el('div', 'resident-row-top');
+      const pic = el('div', 'mini');
+      pic.innerHTML = avatarSvg(r.avatar, r.mood, { worn: r.worn });
+      const info = el('div', 'grow shop-who');
+      const nameLine = el('div', 'shop-name');
+      nameLine.append(el('strong', '', r.nickname));
+      info.append(nameLine);
+      if (r.daysToBirthday != null && r.daysToBirthday <= state.rules.birthdayRemindDays) {
+        nameLine.append(el('span', 'bday-tag near',
           r.daysToBirthday === 0 ? t('bday.today') : r.daysToBirthday === 1 ? t('bday.tomorrow') : t('bday.inDays', { n: r.daysToBirthday })));
       }
-      const chips = el('div', 'actions');
-      if (r.giftToday) chips.append(el('span', 'muted small', t('gifts.sentToday')));
-      else {
-        for (const item of ['card', 'flowers', 'cake']) {
-          const g = gifts[item];
-          const gain = r.nearBirthday ? g.mood * gifts.birthdayMultiplier : g.mood;
-          const b = el('button', 'chip', t('gifts.chip', { item: t(`gift.${item}`), cost: g.cost, mood: gain }));
-          b.type = 'button';
-          b.disabled = ctx.state.coins < g.cost || r.mood >= ctx.state.rules.moodMax;
-          b.addEventListener('click', () =>
-            act(`/residents/${r.id}/gift`, { item }, $('building-msg'), t('gifts.done', { name: r.nickname, item: t(`gift.${item}`) })));
-          chips.append(b);
-        }
-      }
-      row.append(chips);
-      list.append(personRow(r, row));
+      const wearing = Object.values(r.worn ?? {}).map((i) => t(`wear.${i}`)).join(', ');
+      info.append(el('span', 'muted small', wearing ? t('present.wearing', { items: wearing }) : t('present.wearingNone')));
+      const pickBtn = el('button', 'chip primary', t('shop.choose'));
+      pickBtn.type = 'button';
+      pickBtn.onclick = () => openVisit(r);
+      top.append(pic, info, pickBtn);
+      li.append(top);
+      list.append(li);
     }
     body.append(list);
   },

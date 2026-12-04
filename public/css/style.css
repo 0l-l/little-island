@@ -924,6 +924,8 @@ input[type="date"]:focus { outline: 3px solid var(--body-butter); outline-offset
 .share-locked-title { margin: 0; font: 1.1rem/1.5 var(--font-display); }
 
 /* ---------- Presents: shop & wardrobe ---------- */
+.shop-who { display: grid; gap: 4px; }
+.shop-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wear-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--wear-tile), 1fr));

@@ -20,7 +20,7 @@ let state;
 let nudgeTimer;
 const joinUrl = (code) => `${location.origin}/join/${code}`;
 const myself = () => state.residents.find((r) => r.id === state.me);
-const ctx = () => ({ state, islandId, reload, onGift: () => {} });
+const ctx = () => ({ state, islandId, reload, onGift: () => openBuilding('gifts') });
 
 // ---------- Welcome-back screen ----------
 // Everything the owner did for this resident while they were away.

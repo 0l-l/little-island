@@ -121,7 +121,9 @@ test('only one question a day: answers to any other question are hidden, and can
 
   // Ann answered a different question earlier today (as under the old rules),
   // and someone answered a past day's other question too.
-  const other = todayTopic.id === 'how_met' ? 'first_impression' : 'how_met';
+  // A question that is neither today's topic nor 2026-01-05's (topics depend on the random island id).
+  const pastTopic = (await board('?day=2026-01-05')).data.prompts[0].id;
+  const other = ['how_met', 'first_impression', 'nickname'].find((id) => id !== todayTopic.id && id !== pastTopic);
   const db = new DatabaseSync(join(srv.dbDir, 'test.db'));
   const add = db.prepare('INSERT INTO task_answers (island_id, resident_id, day, prompt_id, body) VALUES (?, ?, ?, ?, ?)');
   add.run(A.id, ann.id, today, other, 'old question answer');

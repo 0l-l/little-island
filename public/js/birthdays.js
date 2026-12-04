@@ -30,8 +30,9 @@ export function renderBirthdayBanner(c) {
   const cake = el('span', 'cake');
   cake.innerHTML = icon('cake');
   banner.append(cake, el('span', '', t('bday.banner', { names })));
-  const canGift = c.state.role === 'owner' && c.state.buildings.some((b) => b.kind === 'gifts')
-    && today.some((r) => !r.is_owner);
+  // Anyone with an avatar can pick a present for the birthday person in the gift shop.
+  const canGift = !!c.state.me && c.state.buildings.some((b) => b.kind === 'gifts')
+    && today.some((r) => r.id !== c.state.me);
   if (canGift) {
     const b = el('button', 'chip primary', t('bday.sendGift'));
     b.type = 'button';

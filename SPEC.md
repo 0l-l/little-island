@@ -33,7 +33,7 @@ All numbers live in the `EDIT ME` block at the top of `server/rules.js`.
 | Daily question reward | +20 coins to the owner per answer (one question per resident per day) |
 | Buildings | Notice board 50 · Garden 120 · Café 200 · Gift shop 250 (one of each) |
 | Café | 15 coins → mood +10, one drink per resident per day |
-| Gift shop | Card 10 (+5) · Flowers 30 (+10) · Cake 50 (+15); ×2 within 7 days of a birthday; one gift per resident per day |
+| Gift shop | The wearable presents (10 wallet coins each), the same shop for everyone. The old owner-only Card / Flowers / Cake mood gifts are no longer in the UI (the `/residents/:id/gift` route is unused) |
 | Garden | 6 waterings (each resident once a day) → owner harvests 80 coins, then it starts over |
 | Island size | Level 1: 1600×1100 px · Level 2: 2200×1500 px (needs 5 friends + 500 coins) |
 | A “day” | Ends at midnight in the **owner’s time zone** (sent when the island is created). Older islands use `America/New_York` |
@@ -112,7 +112,7 @@ The maker has four tabs (Face · Hair · Outfit · Extras) and a **Surprise me**
 **Full-screen map.** The island is bigger than the screen. Drag with mouse or finger, use the mouse wheel, or arrow keys to look around. A drag never counts as a tap.
 
 - **HUD (top):** home, island name + role, language switch (中 / EN), then the owner’s energy bar + coins, or the resident’s mood bar, and a sun/moon chip for the time of day (hover: time until the island’s new day).
-- **Birthday banner:** shown when someone’s birthday is today; the owner gets a “Send a gift” button if the gift shop exists.
+- **Birthday banner:** shown when someone’s birthday is today; anyone with an avatar gets a “Send a gift” button (opens the gift shop) if the gift shop exists.
 - **Dock (bottom)**, opens one panel at a time (right side on desktop, bottom sheet on phones; tap again, ×, the backdrop or Esc to close):
   - Owner: **Guestbook · Mail · Shares · Build · Residents · Birthdays**
   - Resident: **Guestbook · Today · Mood · Write · Birthdays · Me** (look, guestbook message, return link)
@@ -132,7 +132,7 @@ Bought in **Build**. A new building goes to a free spot near the middle of the v
 | Notice board | Post a notice (≤140 chars) | Read notices |
 | Garden | See progress, **Harvest** at 6/6 (+80 coins) | **Water** once a day; plants grow sprout → leaves → buds → flowers |
 | Café | Pick a resident + Latte / Cocoa / Flower tea (15 coins, mood +10) | See drinks received |
-| Gift shop | Residents sorted by next birthday; send Card / Flowers / Cake (×2 near birthdays) | See gifts received |
+| Gift shop | Same as residents: everyone else on the island (birthdays soonest first, with what they wear) → **Pick a present** opens the try-on shop for that person | Same shop: pick someone, try presents on them, give one with your own coins |
 
 Drinks and gifts also appear on the resident’s **welcome-back screen**, next to the owner’s cares.
 
