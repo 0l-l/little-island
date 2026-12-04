@@ -66,7 +66,7 @@ const ARCHIVE = [
   { id: 'wish',       en: 'If you could wish for one thing this week, what is it?', zh: '这周如果能许一个愿望，会是什么？' },
 ];
 
-function hash(s) {
+export function hash(s) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;

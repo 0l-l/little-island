@@ -9,20 +9,42 @@ import {
   RULES, CARE_KINDS, BUILDINGS, CAFE, GIFTS, GARDEN, WEARABLES, WEAR_SLOTS,
   sqlTimeMs, validTimeZone, validBirthday, dayEndsAt, daysUntilBirthday, nearBirthday,
 } from './rules.js';
-import { promptFor as basePrompt, promptById as basePromptById } from './tasks.js';
+import { promptFor as basePrompt, promptById as basePromptById, hash as dayHash } from './tasks.js';
+
+// Questions that mention "the owner" / 岛主 are about a random person on the
+// island instead (the owner too, by name). The same person all day for everyone:
+// picked from (island id + day) among those who had moved in before that day, so
+// someone moving in today doesn't change today's question. (A brand-new island
+// picks from everyone there.)
+function personOfDay(island, day) {
+  const all = db.listResidents(island.id);
+  const before = all.filter((r) => r.created_at.slice(0, 10) < day);
+  const people = before.length ? before : all;
+  if (!people.length) return null;
+  return people[dayHash(`${island.id}:${day}:who`) % people.length].nickname;
+}
+function withPerson(island, p, day) {
+  if (!p) return p;
+  const name = personOfDay(island, day);
+  if (!name) return p;
+  return {
+    ...p,
+    en: p.en.replace(/\bthe island owner\b|\bthe owner\b/g, name),
+    zh: p.zh.replaceAll('岛主', name),
+  };
+}
 
 // The day's question: the owner's own question if they asked one, else the island's pick.
 function promptFor(island, day) {
   const custom = db.dayQuestion(island.id, day);
-  return custom ? { id: `custom:${day}`, en: custom, zh: custom } : basePrompt(island.id, day);
+  return custom ? { id: `custom:${day}`, en: custom, zh: custom } : withPerson(island, basePrompt(island.id, day), day);
 }
-function promptById(island, id) {
+function promptById(island, id, day) {
   if (id?.startsWith('custom:')) {
-    const day = id.slice(7);
-    const body = db.dayQuestion(island.id, day);
+    const body = db.dayQuestion(island.id, id.slice(7));
     return body ? { id, en: body, zh: body } : null;
   }
-  return basePromptById(id);
+  return withPerson(island, basePromptById(id), day);
 }
 import { message, langOf } from './messages.js';
 import { normalizeAvatar } from '../public/js/avatar-options.js';
@@ -538,7 +560,7 @@ const routes = [
     const topic = promptFor(island, day);
     const answers = db.dayAnswers(island.id, day).filter((a) => a.prompt_id === topic.id).map((a) => ({
       id: a.id,
-      prompt: promptById(island, a.prompt_id),
+      prompt: promptById(island, a.prompt_id, day),
       body: a.body,
       at: iso(a.created_at),
       resident: { id: a.resident_id, nickname: a.nickname, avatar: a.avatar, worn: a.worn },

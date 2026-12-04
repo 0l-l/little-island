@@ -146,3 +146,26 @@ test('only one question a day: answers to any other question are hidden, and can
   assert.deepEqual((await board()).data.answers.map((a) => a.body).sort(), ['on topic', 'redone']);
   assert.equal((await srv.api('POST', `/api/islands/${A.id}/task`, { token: ann.token, body: { body: 'again' } })).status, 409);
 });
+
+test('questions about "the owner" name a random person on the island instead', async () => {
+  const A = await islandWithInvite(srv.api, 'Names');
+  await srv.api('POST', `/api/islands/${A.id}/owner-resident`, { token: A.owner, body: { nickname: 'Tianma', birthday: '2004-01-02', avatar: {} } });
+  const ann = await moveIn(A, 'Ann');
+  await moveIn(A, 'Amy');
+  const names = ['Tianma', 'Ann', 'Amy'];
+
+  // Look at 60 days of topics: none says 岛主 / "the owner"; owner questions name someone.
+  const named = new Set();
+  for (let d = 1; d <= 60; d++) {
+    const day = new Date(Date.UTC(2026, 0, d)).toISOString().slice(0, 10);
+    const [p] = (await srv.api('GET', `/api/islands/${A.id}/answers?day=${day}`, { token: ann.token })).data.prompts;
+    assert.ok(!p.zh.includes('岛主') && !/\bthe (island )?owner\b/.test(p.en), `${day}: ${p.zh} / ${p.en}`);
+    for (const n of names) if (p.zh.includes(n) && p.en.includes(n)) named.add(n);
+  }
+  assert.ok(named.size >= 2, `different people get picked on different days (got ${[...named]})`);
+
+  // Everyone sees the same wording today.
+  const a = (await srv.api('GET', `/api/islands/${A.id}`, { token: ann.token })).data.todayTopic;
+  const o = (await srv.api('GET', `/api/islands/${A.id}`, { token: A.owner })).data.todayTopic;
+  assert.deepEqual(a, o);
+});
