@@ -3,6 +3,8 @@
 // and older days stay readable from the calendar.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
 import { startServer, joinBody, islandWithInvite } from './helpers.mjs';
 
 let srv;
@@ -61,11 +63,11 @@ test('everyone on the island shares one daily topic, reads the answers and comme
   assert.equal((await srv.api('DELETE', `/api/islands/${A.id}/answers/comments/${amysId}`, { token: amy.token })).status, 200);
   assert.deepEqual((await get(ann)).data.answers[0].comments.map((c) => c.body), ['Yum']);
 
-  // An empty day from the calendar: no answers, no topic.
+  // An empty day from the calendar: that day's one topic, no answers.
   const past = (await get(ann, '?day=2020-01-01')).data;
   assert.equal(past.day, '2020-01-01');
   assert.deepEqual(past.answers, []);
-  assert.deepEqual(past.prompts, []);
+  assert.equal(past.prompts.length, 1);
 });
 
 test("the owner can ask a new question today: today's answers are cleared and their coins taken back", async () => {
@@ -105,4 +107,42 @@ test("the owner can ask a new question today: today's answers are cleared and th
   assert.equal((await view(ann)).data.wallet, 10);
   const after = (await srv.api('GET', `/api/islands/${A.id}/answers`, { token: ann.token })).data;
   assert.equal(after.answers[0].prompt.zh, '岛上你最喜欢谁？');
+});
+
+test('only one question a day: answers to any other question are hidden, and can be redone', async () => {
+  const A = await islandWithInvite(srv.api, 'Old Answers');
+  const ann = await moveIn(A, 'Ann');
+  const amy = await moveIn(A, 'Amy');
+  const view = (who) => srv.api('GET', `/api/islands/${A.id}`, { token: who.token ?? who.owner });
+  const board = (q = '') => srv.api('GET', `/api/islands/${A.id}/answers${q}`, { token: amy.token });
+  const start = (await view(ann)).data;
+  const today = start.day.today;
+  const todayTopic = start.todayTopic;
+
+  // Ann answered a different question earlier today (as under the old rules),
+  // and someone answered a past day's other question too.
+  const other = todayTopic.id === 'how_met' ? 'first_impression' : 'how_met';
+  const db = new DatabaseSync(join(srv.dbDir, 'test.db'));
+  const add = db.prepare('INSERT INTO task_answers (island_id, resident_id, day, prompt_id, body) VALUES (?, ?, ?, ?, ?)');
+  add.run(A.id, ann.id, today, other, 'old question answer');
+  add.run(A.id, amy.id, '2026-01-05', other, 'old day answer');
+  db.close();
+  await srv.api('POST', `/api/islands/${A.id}/task`, { token: amy.token, body: { body: 'on topic' } });
+
+  // The board shows one topic and only the answer to it; the count and calendar agree.
+  const b = (await board()).data;
+  assert.deepEqual(b.prompts.map((p) => p.id), [todayTopic.id]);
+  assert.deepEqual(b.answers.map((a) => a.body), ['on topic']);
+  assert.deepEqual(b.days, [{ day: today, n: 1 }]);
+  assert.equal((await view(ann)).data.answersToday, 1);
+  assert.deepEqual((await board('?day=2026-01-05')).data.answers, [], 'past answers to other questions are hidden');
+
+  // Ann's old answer doesn't count: she sees today's topic unanswered and can answer it.
+  const annView = (await view(ann)).data;
+  assert.equal(annView.task.prompt.id, todayTopic.id);
+  assert.equal(annView.task.answer, null);
+  assert.equal((await srv.api('POST', `/api/islands/${A.id}/task`, { token: ann.token, body: { body: 'redone' } })).status, 201);
+  assert.equal((await view(ann)).data.wallet, 0, 'the earlier answer was already paid, so no second payment');
+  assert.deepEqual((await board()).data.answers.map((a) => a.body).sort(), ['on topic', 'redone']);
+  assert.equal((await srv.api('POST', `/api/islands/${A.id}/task`, { token: ann.token, body: { body: 'again' } })).status, 409);
 });

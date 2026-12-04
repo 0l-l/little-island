@@ -368,7 +368,13 @@ export function openDb(path) {
     moveBuilding: db.prepare('UPDATE buildings SET x = ?, y = ? WHERE island_id = ? AND kind = ?'),
     setBuildingState: db.prepare('UPDATE buildings SET state = ? WHERE island_id = ? AND kind = ?'),
 
-    getAnswer: db.prepare('SELECT prompt_id, body, created_at FROM task_answers WHERE resident_id = ? AND day = ?'),
+    getAnswer: db.prepare('SELECT id, prompt_id, body, created_at FROM task_answers WHERE resident_id = ? AND day = ?'),
+    replaceAnswer: db.prepare("UPDATE task_answers SET prompt_id = ?, body = ?, created_at = datetime('now') WHERE id = ?"),
+    deleteCommentsOf: db.prepare('DELETE FROM answer_comments WHERE answer_id = ?'),
+    topicCount: db.prepare('SELECT COUNT(*) AS n FROM task_answers WHERE island_id = ? AND day = ? AND prompt_id = ?'),
+    dayPromptCounts: db.prepare(`
+      SELECT day, prompt_id, COUNT(*) AS n FROM task_answers WHERE island_id = ?
+      GROUP BY day, prompt_id ORDER BY day DESC LIMIT 1000`),
     insertAnswer: db.prepare(
       'INSERT INTO task_answers (island_id, resident_id, day, prompt_id, body) VALUES (?, ?, ?, ?, ?)'
     ),
@@ -703,7 +709,15 @@ export function openDb(path) {
     answerTask(island, residentId, promptId, body) {
       return tx(() => {
         const day = today(island);
-        if (q.getAnswer.get(residentId, day)) return { error: 'taskDone' };
+        const old = q.getAnswer.get(residentId, day);
+        if (old?.prompt_id === promptId) return { error: 'taskDone' };
+        if (old) {
+          // An answer to an earlier question today (before one-topic-a-day): replace it.
+          // It was already paid for, so no coins this time.
+          q.deleteCommentsOf.run(old.id);
+          q.replaceAnswer.run(promptId, body, old.id);
+          return { reward: 0 };
+        }
         q.insertAnswer.run(island.id, residentId, day, promptId, body);
         q.addCoins.run(RULES.taskReward, island.id);
         q.addWallet.run(RULES.taskGiftCoins, residentId);   // the resident earns a present
@@ -750,6 +764,8 @@ export function openDb(path) {
       ...a, avatar: normalizeAvatar(JSON.parse(a.avatar)), worn: parseWorn(a.worn),
     })),
     answerDays: (islandId) => q.answerDays.all(islandId),
+    topicCount: (islandId, day, promptId) => q.topicCount.get(islandId, day, promptId).n,
+    dayPromptCounts: (islandId) => q.dayPromptCounts.all(islandId),
     dayAnswerComments: (islandId, day) => q.dayAnswerComments.all(islandId, day).map((c) => ({
       ...c, avatar: c.avatar ? normalizeAvatar(JSON.parse(c.avatar)) : null,
     })),

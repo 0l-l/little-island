@@ -142,7 +142,7 @@ function commentThread(a) {
   return sec;
 }
 
-function answerCard(a, showQuestion) {
+function answerCard(a) {
   const li = el('li', `share-card${a.mine ? ' mine' : ''}`);
   const top = el('div', 'share-top');
   const pic = el('div', 'mini');
@@ -151,7 +151,6 @@ function answerCard(a, showQuestion) {
   who.append(el('strong', '', a.resident.nickname), el('span', 'muted small', ` · ${fmtTime(a.at)}`));
   top.append(pic, who);
   li.append(top);
-  if (showQuestion && a.prompt) li.append(el('p', 'share-q', a.prompt[t.lang()]));
   li.append(el('p', 'share-body', a.body), commentThread(a));
   return li;
 }
@@ -165,11 +164,7 @@ function render() {
   const isToday = data.day === data.today;
   const topic = el('div', 'share-topic paper');
   topic.append(el('span', 'share-topic-label', isToday ? t('shares.todayTopic') : t('shares.dayTopic', { day: data.day })));
-  if (data.prompts.length) {
-    for (const p of data.prompts) topic.append(el('p', 'share-topic-q', p[t.lang()]));
-  } else {
-    topic.append(el('p', 'muted', t('shares.noTopic')));
-  }
+  topic.append(el('p', 'share-topic-q', data.prompts[0][t.lang()]));   // one question a day
   topic.append(el('span', 'muted small', t('shares.count', { n: data.answers.length })));
   root.append(topic);
 
@@ -182,8 +177,7 @@ function render() {
 
   const list = el('ul', 'share-list');
   if (!data.answers.length) list.append(el('li', 'muted', isToday ? t('shares.emptyToday') : t('shares.emptyDay')));
-  const many = data.prompts.length > 1;   // old days, when everyone had a different question
-  for (const a of data.answers) list.append(answerCard(a, many));
+  for (const a of data.answers) list.append(answerCard(a));
   root.append(list);
 }
 

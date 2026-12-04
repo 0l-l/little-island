@@ -44,7 +44,7 @@ All numbers live in the `EDIT ME` block at the top of `server/rules.js`.
 
 Mood decay and energy regeneration need no timers: the database stores *(value, time set)* and the current value is computed when read.
 
-Daily questions are in `server/tasks.js`: 40 small, random, friendship-flavored prompts (first impressions, nicknames, inside jokes, “guess the owner’s café order”…), each in English and Chinese. Retired prompts stay in an archive so old answers still show their question. **Everyone on an island gets the same question each day**, picked from `hash(islandId + day)`, so it is a shared topic. (Before v14 each person had their own question; those old answers keep theirs.)
+Daily questions are in `server/tasks.js`: 40 small, random, friendship-flavored prompts (first impressions, nicknames, inside jokes, “guess the owner’s café order”…), each in English and Chinese. Retired prompts stay in an archive so old answers still show their question. **Everyone on an island gets the same question each day**, picked from `hash(islandId + day)`, so it is a shared topic. **Only one question a day is shown.** Answers to any other question (from before this rule, when each person had their own) are hidden on the board, not counted, and leave no calendar dot. Someone whose answer today was to another question sees today’s topic as unanswered and can answer it; that replaces the old answer without paying again.
 
 **The owner can ask their own question for today** (Today panel → “Ask a different question today”, tap twice to confirm). Everyone gets it instead, and today’s answers and their comments are cleared. The coins those answers paid are taken back (resident wallet −10, island −20 each, never below 0), so answering the new question pays again. Stored in `day_questions`; answers point to it as prompt id `custom:<day>`.
 
@@ -177,7 +177,7 @@ JSON in and out. Calls that need an identity send `Authorization: Bearer <token>
 | POST | `/api/islands/:id/residents/:rid/drink` | owner | `{ item: latte\|cocoa\|tea }` | `201 { mood, coins }`; café not built / already today / not enough coins `409` |
 | POST | `/api/islands/:id/residents/:rid/gift` | owner | `{ item: card\|flowers\|cake }` | `201 { mood, gain, coins }` |
 | POST | `/api/islands/:id/task` | member with avatar | `{ body }` | `201`; already answered `409` |
-| GET | `/api/islands/:id/answers?day=YYYY-MM-DD` | member | – | `{ today, day, prompts, answers: [{ id, prompt, body, at, resident{id,nickname,avatar,worn}, mine, comments[{ id, body, at, author, canDelete }] }], days: [{ day, n }], answeredToday }`; day defaults to today |
+| GET | `/api/islands/:id/answers?day=YYYY-MM-DD` | member | – | `{ today, day, prompts: [the day's one topic], answers (to that topic only): [{ id, prompt, body, at, resident{id,nickname,avatar,worn}, mine, comments[{ id, body, at, author, canDelete }] }], days: [{ day, n }], answeredToday }`; day defaults to today |
 | POST | `/api/islands/:id/question` | owner | `{ body }` (≤120) | `{ cleared }`; empty `400` |
 | POST | `/api/islands/:id/answers/:answerId/comments` | member | `{ body }` | `201 { id }`; empty `400`; other island `403`/`404` |
 | DELETE | `/api/islands/:id/answers/comments/:cid` | author or owner | – | `{ ok }`; someone else’s `403` |

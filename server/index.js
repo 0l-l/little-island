@@ -206,6 +206,7 @@ const CATALOG = {
 function islandView(island, who) {
   const tz = db.islandTz(island);
   const today = db.today(island);
+  const topic = promptFor(island, today);   // one question for the whole island today
   const buildings = db.listBuildings(island.id);
   const residents = db.listResidents(island.id).map((r) => ({
     ...r,
@@ -218,8 +219,8 @@ function islandView(island, who) {
     world: RULES.levels[island.level - 1],
     day: { today, timeZone: tz, endsAt: new Date(dayEndsAt(tz)).toISOString() },
     residents,
-    answersToday: db.answersToday(island),
-    todayTopic: promptFor(island, today),   // the island's question today (same for everyone)
+    answersToday: db.topicCount(island.id, today, topic.id),
+    todayTopic: topic,   // the island's one question today (same for everyone)
     buildings,
     notices: buildings.some((b) => b.kind === 'board')
       ? db.listNotices(island.id).map((n) => ({ id: n.id, body: n.body, at: iso(n.created_at) }))
@@ -229,11 +230,13 @@ function islandView(island, who) {
 
   // Daily question, wallet and presents: the same for every member with an avatar.
   const personal = (rid) => {
+    // Only an answer to today's topic counts; an older answer from earlier today is ignored.
     const answer = db.answerFor(rid, today);
+    const done = answer && answer.prompt_id === topic.id;
     return {
       task: {
-        prompt: answer ? promptById(island, answer.prompt_id) ?? promptFor(island, today) : promptFor(island, today),
-        answer: answer ? { body: answer.body, at: iso(answer.created_at) } : null,
+        prompt: topic,
+        answer: done ? { body: answer.body, at: iso(answer.created_at) } : null,
       },
       wallet: db.wallet(rid),
       inventory: db.inventory(rid).map((i) => ({ item: i.item, n: i.n, at: iso(i.last_at) })),
@@ -531,7 +534,9 @@ const routes = [
     const owner = db.ownerResident(island.id);
     const ownerRow = owner ? db.getResidentRow(owner.id) : null;
     const comments = db.dayAnswerComments(island.id, day);
-    const answers = db.dayAnswers(island.id, day).map((a) => ({
+    // One topic per day: answers to any other question are not shown.
+    const topic = promptFor(island, day);
+    const answers = db.dayAnswers(island.id, day).filter((a) => a.prompt_id === topic.id).map((a) => ({
       id: a.id,
       prompt: promptById(island, a.prompt_id),
       body: a.body,
@@ -548,14 +553,14 @@ const routes = [
         canDelete: who.role === 'owner' || (c.author_id !== null && c.author_id === mine),
       })),
     }));
-    // The day's topic: today's island question, or the questions people answered that day.
-    const prompts = [];
-    if (day === today) prompts.push(promptFor(island, today));
-    for (const a of answers) if (a.prompt && !prompts.some((p) => p.id === a.prompt.id)) prompts.push(a.prompt);
+    // Calendar dots: days with answers to that day's topic.
+    const days = db.dayPromptCounts(island.id)
+      .filter((r) => r.prompt_id === promptFor(island, r.day).id)
+      .map((r) => ({ day: r.day, n: r.n }));
+    const mineToday = mine ? db.answerFor(mine, today) : null;
     sendJson(res, 200, {
-      today, day, prompts, answers,
-      days: db.answerDays(island.id),
-      answeredToday: mine ? !!db.answerFor(mine, today) : false,
+      today, day, prompts: [topic], answers, days,
+      answeredToday: !!mineToday && mineToday.prompt_id === promptFor(island, today).id,
     });
   }],
   // The owner asks everyone a new question for today; today's answers are cleared.
