@@ -204,6 +204,7 @@ function islandView(island, who) {
     world: RULES.levels[island.level - 1],
     day: { today, timeZone: tz, endsAt: new Date(dayEndsAt(tz)).toISOString() },
     residents,
+    answersToday: db.answersToday(island),
     buildings,
     notices: buildings.some((b) => b.kind === 'board')
       ? db.listNotices(island.id).map((n) => ({ id: n.id, body: n.body, at: iso(n.created_at) }))
@@ -216,7 +217,7 @@ function islandView(island, who) {
     const answer = db.answerFor(rid, today);
     return {
       task: {
-        prompt: answer ? promptById(answer.prompt_id) ?? promptFor(rid, today) : promptFor(rid, today),
+        prompt: answer ? promptById(answer.prompt_id) ?? promptFor(island.id, today) : promptFor(island.id, today),
         answer: answer ? { body: answer.body, at: iso(answer.created_at) } : null,
       },
       wallet: db.wallet(rid),
@@ -247,7 +248,6 @@ function islandView(island, who) {
       energy: db.energy(island),
       unread: db.unreadCount(island.id),
       guestbookNew: db.guestbookNew(island.id),
-      answersToday: db.answersToday(island),
       friendCount: db.friendCount(island.id),
     };
   }
@@ -472,7 +472,7 @@ const routes = [
     const rid = myResidentId(req, island);
     const text = cleanLong((await readJson(req)).body, RULES.taskMaxLength);
     if (!text) throw new HttpError(400, 'taskEmpty');
-    const prompt = promptFor(rid, db.today(island));
+    const prompt = promptFor(island.id, db.today(island));   // one question for the whole island
     check(db.answerTask(island, rid, prompt.id, text));
     sendJson(res, 201, { ok: true });
   }],
@@ -504,14 +504,68 @@ const routes = [
   }],
 
   // Owner reads the answers ("Today's shares").
+  // Daily shares on the notice board: everyone reads one day's answers and
+  // comments (?day=YYYY-MM-DD, default today), plus which days have answers.
   ['GET', /^\/api\/islands\/([\w-]+)\/answers$/, (req, res, id) => {
     const island = loadIsland(id);
-    requireOwner(req, island);
-    const answers = db.islandAnswers(island.id).map((a) => ({
-      id: a.id, day: a.day, prompt: promptById(a.prompt_id), body: a.body, at: iso(a.created_at),
-      resident_id: a.resident_id, nickname: a.nickname, avatar: normalizeAvatar(JSON.parse(a.avatar)),
+    const who = requireMember(req, island);
+    const today = db.today(island);
+    const asked = new URL(req.url, 'http://x').searchParams.get('day');
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(asked ?? '') ? asked : today;
+    const mine = who.role === 'owner' ? db.ownerResident(island.id)?.id ?? null : who.residentId;
+    const owner = db.ownerResident(island.id);
+    const ownerRow = owner ? db.getResidentRow(owner.id) : null;
+    const comments = db.dayAnswerComments(island.id, day);
+    const answers = db.dayAnswers(island.id, day).map((a) => ({
+      id: a.id,
+      prompt: promptById(a.prompt_id),
+      body: a.body,
+      at: iso(a.created_at),
+      resident: { id: a.resident_id, nickname: a.nickname, avatar: a.avatar, worn: a.worn },
+      mine: a.resident_id === mine,
+      comments: comments.filter((c) => c.answer_id === a.id).map((c) => ({
+        id: c.id,
+        body: c.body,
+        at: iso(c.created_at),
+        author: c.author_id
+          ? { nickname: c.nickname, avatar: c.avatar }
+          : { nickname: ownerRow?.nickname ?? null, avatar: ownerRow ? normalizeAvatar(JSON.parse(ownerRow.avatar)) : null, owner: true },
+        canDelete: who.role === 'owner' || (c.author_id !== null && c.author_id === mine),
+      })),
     }));
-    sendJson(res, 200, { answers, today: db.today(island) });
+    // The day's topic: today's island question, or the questions people answered that day.
+    const prompts = [];
+    if (day === today) prompts.push(promptFor(island.id, today));
+    for (const a of answers) if (a.prompt && !prompts.some((p) => p.id === a.prompt.id)) prompts.push(a.prompt);
+    sendJson(res, 200, {
+      today, day, prompts, answers,
+      days: db.answerDays(island.id),
+      answeredToday: mine ? !!db.answerFor(mine, today) : false,
+    });
+  }],
+  // Comment under someone's answer (anyone on the island).
+  ['POST', /^\/api\/islands\/([\w-]+)\/answers\/(\d+)\/comments$/, async (req, res, id, aid) => {
+    const island = loadIsland(id);
+    const who = requireMember(req, island);
+    const answer = db.answerById(Number(aid));
+    if (!answer || answer.island_id !== island.id) throw new HttpError(404, 'noAnswer');
+    const body = cleanLong((await readJson(req)).body, RULES.commentMaxLength);
+    if (!body) throw new HttpError(400, 'commentRequired');
+    const author = who.role === 'owner' ? db.ownerResident(island.id)?.id ?? null : who.residentId;
+    const cid = newId(8);
+    db.addAnswerComment(cid, island.id, answer.id, author, body);
+    sendJson(res, 201, { id: cid });
+  }],
+  // The author deletes their comment; the owner can delete any.
+  ['DELETE', /^\/api\/islands\/([\w-]+)\/answers\/comments\/([\w-]+)$/, (req, res, id, cid) => {
+    const island = loadIsland(id);
+    const who = requireMember(req, island);
+    const c = db.getAnswerComment(cid);
+    if (!c || c.island_id !== island.id) throw new HttpError(404, 'noComment');
+    const mine = who.role === 'owner' ? db.ownerResident(island.id)?.id ?? null : who.residentId;
+    if (who.role !== 'owner' && c.author_id !== mine) throw new HttpError(403, 'notYourComment');
+    db.deleteAnswerComment(cid);
+    sendJson(res, 200, { ok: true });
   }],
 
   // Buildings: buy, move.

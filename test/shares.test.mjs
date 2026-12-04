@@ -1,0 +1,69 @@
+// Daily shares on the notice board: one question per island per day, everyone
+// on the island reads the answers and comments under them, other islands can't,
+// and older days stay readable from the calendar.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startServer, joinBody, islandWithInvite } from './helpers.mjs';
+
+let srv;
+before(async () => { srv = await startServer(); });
+after(async () => { await srv.stop(); srv.cleanup(); });
+
+async function moveIn(island, nickname) {
+  const invite = await srv.api('POST', `/api/islands/${island.id}/invites`, { token: island.owner, body: {} });
+  const join = await srv.api('POST', `/api/invites/${invite.data.invite.code}/accept`, { body: joinBody({ nickname }) });
+  return { id: join.data.resident.id, token: join.data.residentToken };
+}
+
+test('everyone on the island shares one daily topic, reads the answers and comments', async () => {
+  const A = await islandWithInvite(srv.api, 'Island A');
+  const B = await islandWithInvite(srv.api, 'Island B');
+  const ann = await moveIn(A, 'Ann');
+  const amy = await moveIn(A, 'Amy');
+  const ben = await moveIn(B, 'Ben');
+  const get = (who, q = '') => srv.api('GET', `/api/islands/${A.id}/answers${q}`, { token: who.token ?? who.owner });
+
+  // Same question for everyone on the island today.
+  const annView = await srv.api('GET', `/api/islands/${A.id}`, { token: ann.token });
+  const amyView = await srv.api('GET', `/api/islands/${A.id}`, { token: amy.token });
+  assert.equal(annView.data.task.prompt.id, amyView.data.task.prompt.id, 'one topic per island per day');
+
+  await srv.api('POST', `/api/islands/${A.id}/task`, { token: ann.token, body: { body: 'Mango ice' } });
+  await srv.api('POST', `/api/islands/${A.id}/task`, { token: amy.token, body: { body: 'Hotpot' } });
+
+  // A resident (not only the owner) reads today's board.
+  const board = (await get(amy)).data;
+  assert.equal(board.day, board.today);
+  assert.deepEqual(board.prompts.map((p) => p.id), [annView.data.task.prompt.id]);
+  assert.deepEqual(board.answers.map((a) => [a.resident.nickname, a.body]), [['Ann', 'Mango ice'], ['Amy', 'Hotpot']]);
+  assert.deepEqual(board.days, [{ day: board.today, n: 2 }], 'the calendar knows which days have answers');
+  assert.equal((await srv.api('GET', `/api/islands/${A.id}`, { token: ann.token })).data.answersToday, 2);
+
+  // Another island can't read or comment.
+  assert.equal((await srv.api('GET', `/api/islands/${A.id}/answers`, { token: ben.token })).status, 403);
+  const annAnswer = board.answers[0].id;
+  const comment = (who, body) => srv.api('POST', `/api/islands/${A.id}/answers/${annAnswer}/comments`, { token: who.token ?? who.owner, body: { body } });
+  assert.equal((await comment(ben, 'hi')).status, 403);
+  assert.equal((await comment(amy, '   ')).status, 400);
+
+  // Amy and the owner comment under Ann's answer.
+  assert.equal((await comment(amy, 'Same!')).status, 201);
+  assert.equal((await comment(A, 'Yum')).status, 201);
+  const withComments = (await get(ann)).data.answers[0].comments;
+  assert.deepEqual(withComments.map((c) => c.body), ['Same!', 'Yum']);
+  assert.equal(withComments[0].author.nickname, 'Amy');
+  assert.equal(withComments[0].canDelete, false, "Ann can't delete Amy's comment");
+
+  // Amy deletes her own; Ann can't delete the owner's.
+  const amysId = (await get(amy)).data.answers[0].comments[0].id;
+  const ownersId = withComments[1].id;
+  assert.equal((await srv.api('DELETE', `/api/islands/${A.id}/answers/comments/${ownersId}`, { token: ann.token })).status, 403);
+  assert.equal((await srv.api('DELETE', `/api/islands/${A.id}/answers/comments/${amysId}`, { token: amy.token })).status, 200);
+  assert.deepEqual((await get(ann)).data.answers[0].comments.map((c) => c.body), ['Yum']);
+
+  // An empty day from the calendar: no answers, no topic.
+  const past = (await get(ann, '?day=2020-01-01')).data;
+  assert.equal(past.day, '2020-01-01');
+  assert.deepEqual(past.answers, []);
+  assert.deepEqual(past.prompts, []);
+});

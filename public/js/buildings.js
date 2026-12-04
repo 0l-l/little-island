@@ -5,6 +5,7 @@ import { avatarSvg } from './avatar.js';
 import { t, fmtTime } from './i18n.js';
 import { $, el, meterEl, openPanel } from './ui.js';
 import { placeAt, onSand, worldSize } from './stage.js';
+import { openShares } from './shares.js';
 
 const box = $('island-box');
 const lights = $('lights');
@@ -85,6 +86,7 @@ function nameFor(kind, state) {
     const w = state.water || 0;
     return w >= goal ? t('bld.garden.ready') : `${t('bld.garden')} · ${w}/${goal}`;
   }
+  if (kind === 'board') return t('bld.board.shares', { n: ctx.state.answersToday ?? 0 });
   return t(`bld.${kind}`);
 }
 
@@ -225,6 +227,16 @@ function emptyFriends(list) {
 
 const PANELS = {
   board(body) {
+    // Daily shares live on the notice board: today's topic and everyone's answers.
+    const shares = el('div', 'share-topic paper');
+    shares.append(el('span', 'share-topic-label', t('shares.todayTopic')));
+    if (ctx.state.task) shares.append(el('p', 'share-topic-q', ctx.state.task.prompt[t.lang()]));
+    shares.append(el('span', 'muted small', t('shares.count', { n: ctx.state.answersToday ?? 0 })));
+    const open = el('button', 'btn', t('board.openShares'));
+    open.type = 'button';
+    open.onclick = () => openShares().catch(() => {});
+    shares.append(open);
+    body.append(shares);
     if (isOwner()) {
       const form = el('form', 'stack');
       const area = el('textarea');

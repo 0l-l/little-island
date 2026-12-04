@@ -67,7 +67,7 @@ const EN = {
   'nudge.text': 'Please keep an eye on my mood — remember to play with me!',
 
   // shares
-  'shares.title': "Today's shares", 'shares.summary': '{n} of {total} residents answered today. Each answer earns you {coins} coins.',
+  'shares.title': 'Daily shares', 'shares.summary': '{n} of {total} residents answered today. Each answer earns you {coins} coins.',
   'shares.empty': 'No answers yet. Each resident gets a new question every day.',
 
   // build
@@ -124,6 +124,12 @@ const EN = {
   'bday.banner': "Today is {names}'s birthday!", 'bday.sendGift': 'Send a gift', 'bday.mine': 'My birthday', 'bday.saved': 'Saved.',
 
   // resident: task
+  'shares.count': '{n} answers', 'shares.todayTopic': "Today's topic", 'shares.dayTopic': 'Topic on {day}',
+  'shares.noTopic': 'Nobody answered that day.', 'shares.answerToo': 'Answer it too',
+  'shares.emptyToday': 'No answers yet today. Be the first!', 'shares.emptyDay': 'No answers on this day.',
+  'shares.commentPlaceholder': 'Reply to {name}…', 'cal.prev': 'Previous month', 'cal.next': 'Next month',
+  'board.openShares': "Read everyone's answers", 'bld.board.shares': 'Notice board · {n} today',
+  'task.public': 'Everyone on the island can read your answer on the notice board.',
   'present.giveTo': 'Send {name} a present', 'task.thanksOwner': 'Done! You earned {coins} coins for a present.', 'shares.open': "See everyone's answers",
   'present.wearIt': 'Wear it', 'present.later': 'Later', 'present.title': '{from} gave you {item}!',
   'present.titleMany': 'You got {n} presents!', 'present.from': 'from {from}', 'present.someone': 'a friend',
@@ -265,7 +271,7 @@ const ZH = {
   'mail.empty': '信箱还是空的。', 'mail.nudgeFrom': '{name} 提醒你', 'mail.letterFrom': '{name} 的来信',
   'nudge.text': '请注意我的心情，记得和我玩',
 
-  'shares.title': '今日分享', 'shares.summary': '今天 {total} 位居民里有 {n} 位回答了。每个回答让你得到 {coins} 金币。',
+  'shares.title': '每日分享', 'shares.summary': '今天 {total} 位居民里有 {n} 位回答了。每个回答让你得到 {coins} 金币。',
   'shares.empty': '还没有回答。每位居民每天会收到一个新问题。',
 
   'build.title': '建设', 'build.coins': '你有 {coins} 金币',
@@ -318,6 +324,12 @@ const ZH = {
   'bday.banner': '今天是 {names} 的生日！', 'bday.sendGift': '送份礼物', 'bday.mine': '我的生日', 'bday.saved': '保存好了。',
 
   'dock.guestbook.short': '留言', 'dock.birthdays.short': '生日', 'dock.residents.short': '居民', 'dock.task.short': '今日',
+  'shares.count': '{n} 条回答', 'shares.todayTopic': '今天的话题', 'shares.dayTopic': '{day} 的话题',
+  'shares.noTopic': '那天没有人回答。', 'shares.answerToo': '我也来回答',
+  'shares.emptyToday': '今天还没有人回答，来做第一个吧！', 'shares.emptyDay': '这一天没有回答。',
+  'shares.commentPlaceholder': '回复 {name}…', 'cal.prev': '上个月', 'cal.next': '下个月',
+  'board.openShares': '看看大家的回答', 'bld.board.shares': '布告栏 · 今天 {n} 条',
+  'task.public': '岛上的每个人都能在布告栏上看到你的回答。',
   'present.giveTo': '给 {name} 送礼物', 'task.thanksOwner': '答完啦！你得到 {coins} 金币，可以送一份礼物。', 'shares.open': '看看大家的回答',
   'present.wearIt': '戴上', 'present.later': '等会儿', 'present.title': '{from} 送了你{item}！',
   'present.titleMany': '你收到了 {n} 份礼物！', 'present.from': '来自 {from}', 'present.someone': '一位朋友',

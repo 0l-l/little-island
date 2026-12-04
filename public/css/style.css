@@ -100,6 +100,7 @@
   --note-max: 16rem;       /* guestbook card: taller messages scroll inside the card */
   --comments-max: 14rem;   /* guestbook card: a long comment thread scrolls too */
   --wear-tile: 92px;       /* present shop / wardrobe: width of one try-on tile */
+  --cal-day: 30px;         /* daily shares calendar: height of one day */
   --sleep-ms: 9000ms;      /* how long a resident naps at night */
   --heart-ms: 1400ms;      /* heart floating up after care */
   --panel-ms: 240ms;       /* panel slide */
@@ -859,6 +860,46 @@ input[type="date"]:focus { outline: 3px solid var(--body-butter); outline-offset
   }
   .panel-body { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
 }
+
+/* ---------- Daily shares (notice board): calendar, topic, answers ---------- */
+.cal { margin: 0 0 16px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-title { font: 1.15rem var(--font-display); }
+.cal-nav {
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 1.5px solid var(--line); background: var(--paper); color: var(--ink);
+  font: 1.3rem/1 var(--font-display); cursor: pointer;
+}
+.cal-nav:disabled { opacity: 0.35; cursor: default; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px 4px; }
+.cal-wd { text-align: center; font-size: 0.75rem; color: var(--ink-soft); padding-bottom: 2px; }
+.cal-day { font-size: 0.9rem;
+  position: relative; height: var(--cal-day);
+  display: grid; place-items: center;
+  border: 1.5px solid transparent; border-radius: 10px;
+  background: none; color: var(--ink-soft); font: inherit; cursor: pointer;
+}
+.cal-day.has { color: var(--ink); background: var(--paper-deep); }
+.cal-day.today { border-color: var(--ink-soft); }
+.cal-day[aria-pressed="true"] { background: var(--body-butter); border-color: var(--ink); color: var(--ink); }
+.cal-day:disabled { opacity: 0.3; cursor: default; }
+.cal-dot { position: absolute; bottom: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+
+.share-topic {
+  display: grid; gap: 6px; justify-items: start;
+  padding: 14px 16px; margin: 0 0 16px;
+  border: 1.5px solid var(--line); border-radius: 14px;
+}
+.share-topic-label { font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
+.share-topic-q { margin: 0; font: 1.2rem/1.45 var(--font-display); }
+.share-topic .btn { margin-top: 6px; }
+.share-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 14px; }
+.share-card { padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--paper); }
+.share-card.mine { border-color: var(--ink-soft); }
+.share-top { display: flex; align-items: center; gap: 10px; }
+.share-top .mini { width: 40px; padding: 2px; }
+.share-body { margin: 8px 0 4px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.share-comments { margin-top: 8px; }
 
 /* ---------- Presents: shop & wardrobe ---------- */
 .wear-grid {

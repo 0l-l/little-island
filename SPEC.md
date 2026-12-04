@@ -44,7 +44,11 @@ All numbers live in the `EDIT ME` block at the top of `server/rules.js`.
 
 Mood decay and energy regeneration need no timers: the database stores *(value, time set)* and the current value is computed when read.
 
-Daily questions are in `server/tasks.js`: 40 small, random, friendship-flavored prompts (first impressions, nicknames, inside jokes, “guess the owner’s café order”…), each in English and Chinese. Retired prompts stay in an archive so old answers still show their question. A resident’s question is picked from `hash(residentId + day)`, so it stays the same all day.
+Daily questions are in `server/tasks.js`: 40 small, random, friendship-flavored prompts (first impressions, nicknames, inside jokes, “guess the owner’s café order”…), each in English and Chinese. Retired prompts stay in an archive so old answers still show their question. **Everyone on an island gets the same question each day**, picked from `hash(islandId + day)`, so it is a shared topic. (Before v14 each person had their own question; those old answers keep theirs.)
+
+### Daily shares on the notice board
+
+Answers are no longer just for the owner: everyone on the island reads them on the **notice board**. Its label on the map shows how many answered today (“Notice board · 3 today”). Tapping it shows today’s topic and a **Read everyone’s answers** button (the Today panel has the same button, so it works before the board is built). The shares panel has a small month **calendar** (days with answers have a dot; future days are off), the day’s **topic**, and every **answer** with a comment thread under it. Anyone on the island can comment; you can delete your own comment, and the owner can delete any. Code: `public/js/shares.js`.
 
 ## Guestbook (the heart of the game)
 
@@ -131,7 +135,7 @@ Drinks and gifts also appear on the resident’s **welcome-back screen**, next t
 1. **Create island** on `/` → `POST /api/islands { name, timeZone }` → owner token saved → `/i/:id`. The owner can rename it later with the pencil next to the name (`PATCH /api/islands/:id`); residents see the new name on their next refresh.
 2. **Invite**: Residents panel → optional “Who is it for?” note (≤ 30 characters, only the owner sees it) → “New invite link” → `/join/<code>`, copy or take back. Pending links are listed newest first with their note and creation time; after a friend moves in, their resident row keeps “invite: {note}” so the owner can tell who came from which link.
 3. **Move in**: friend opens the link → nickname, **birthday (required)**, look (4 tabs) → **guestbook message (required) + optional signature** → `POST /api/invites/:code/accept` → resident token saved → `/i/:id`. Reopening the link later (any device) → “Welcome back” → `POST /api/invites/:code/resume`.
-4. **Daily question** (everyone with an avatar, Today): answer → `POST /api/islands/:id/task` → island +20 coins, and the person who answered +10 wallet coins. The Today button has a dot until answered. The owner reads all answers from **Today → See everyone's answers**, grouped by day.
+4. **Daily question** (everyone with an avatar, Today): answer → `POST /api/islands/:id/task` → island +20 coins, and the person who answered +10 wallet coins. The Today button has a dot until answered. Everyone reads the answers on the notice board (Daily shares), by day.
 5. **Build** (owner): buy → appears on the map → optional move → each building’s panel as above.
 6. **Play** (owner): tap a resident → three cares with energy cost and status (available / done today / not enough energy / mood full).
 7. **Welcome back** (resident): first load shows everything since their last visit (cares, drinks, gifts) with the mood gained; “Enter the island” marks it seen.
@@ -171,7 +175,9 @@ JSON in and out. Calls that need an identity send `Authorization: Bearer <token>
 | POST | `/api/islands/:id/residents/:rid/drink` | owner | `{ item: latte\|cocoa\|tea }` | `201 { mood, coins }`; café not built / already today / not enough coins `409` |
 | POST | `/api/islands/:id/residents/:rid/gift` | owner | `{ item: card\|flowers\|cake }` | `201 { mood, gain, coins }` |
 | POST | `/api/islands/:id/task` | member with avatar | `{ body }` | `201`; already answered `409` |
-| GET | `/api/islands/:id/answers` | owner | – | `{ answers: [{ day, prompt{en,zh}, body, nickname, avatar, at }], today }` (latest 60) |
+| GET | `/api/islands/:id/answers?day=YYYY-MM-DD` | member | – | `{ today, day, prompts, answers: [{ id, prompt, body, at, resident{id,nickname,avatar,worn}, mine, comments[{ id, body, at, author, canDelete }] }], days: [{ day, n }], answeredToday }`; day defaults to today |
+| POST | `/api/islands/:id/answers/:answerId/comments` | member | `{ body }` | `201 { id }`; empty `400`; other island `403`/`404` |
+| DELETE | `/api/islands/:id/answers/comments/:cid` | author or owner | – | `{ ok }`; someone else’s `403` |
 | POST | `/api/islands/:id/buildings` | owner | `{ kind, x, y }` | `201 { building, coins }` |
 | POST | `/api/islands/:id/buildings/:kind/move` | owner | `{ x, y }` | `{ ok }`; off the island `400` |
 | POST | `/api/islands/:id/notices` | owner | `{ body }` | `201` |
@@ -200,7 +206,7 @@ Errors: `{ error: "<message in the request language>", code: "<key>" }`.
 
 ## Data model
 
-SQLite schema version is in `PRAGMA user_version` (now **13**). New databases start from the v2 schema and run every migration, so there is one path to the current schema; existing data is kept (`server/db.js`).
+SQLite schema version is in `PRAGMA user_version` (now **14**). New databases start from the v2 schema and run every migration, so there is one path to the current schema; existing data is kept (`server/db.js`).
 
 ```sql
 islands (id PK, name, owner_token_hash, created_at,
@@ -222,6 +228,7 @@ notices (id, island_id, body, created_at)
 treats (id, island_id, resident_id, kind drink|gift, item, mood_gain, day, created_at; UNIQUE resident_id+kind+day)
 garden_waterings (island_id, resident_id, day; PK resident_id+day)
 presents (id PK, island_id, to_id → residents, from_id → residents, item, created_at, seen_at)  -- v13
+answer_comments (id PK, island_id, answer_id → task_answers, author_id → residents (NULL = owner without avatar), body, created_at)  -- v14
 -- v13 also adds residents.wallet (coins) and residents.worn (JSON { slot: item })
 ```
 
@@ -252,6 +259,7 @@ little-island/
 │       ├── owner.js      # owner panels: care, mail, shares, build, residents
 │       ├── resident.js   # resident panels: welcome back, today, mood, letters, link
 │       ├── task.js       # today's question panel (residents and the owner)
+│       ├── shares.js     # daily shares on the notice board: calendar, topic, answers, comments
 │       ├── presents.js   # visit a friend, present shop, my wardrobe, "you got a present" note
 │       ├── birthdays.js  # birthday list, banner, reminders, edit
 │       ├── guestbook.js  # guestbook board on the map, yearbook view, write/edit message

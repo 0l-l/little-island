@@ -3,11 +3,13 @@
 import { api } from './session.js';
 import { t, fmtDuration } from './i18n.js';
 import { $ } from './ui.js';
+import { openShares } from './shares.js';
 
 let ctx;
 
 export function setupTask(getCtx) {
   ctx = getCtx;
+  $('task-shares').addEventListener('click', () => openShares().catch(() => {}));
   $('task-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const { islandId, reload } = ctx();
@@ -39,7 +41,7 @@ export function renderTask() {
     $('task-text').maxLength = rules.taskMaxLength;
     $('task-text').placeholder = t('task.placeholder');
   }
-  $('task-wallet-note').textContent = t('present.taskNote', { coins: rules.taskGiftCoins });
+  $('task-wallet-note').textContent = `${t('task.public')} ${t('present.taskNote', { coins: rules.taskGiftCoins })}`;
   $('badge-task').hidden = answered;
   $('badge-task').textContent = '1';
 }

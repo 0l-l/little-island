@@ -11,6 +11,7 @@ import { renderBirthdays, renderBirthdayBanner, setupBirthdays, birthdayBadge } 
 import { openLook } from './look.js';
 import { setupPresents, renderPresents, openVisit } from './presents.js';
 import { setupTask, renderTask } from './task.js';
+import { setupShares, refreshShares } from './shares.js';
 import { setupGuestbookBoard, renderGuestbookBoard, openYearbook, openSign, setupGuestbook } from './guestbook.js';
 
 let islandId;
@@ -183,6 +184,7 @@ export function setupResident(id, s, reloadIsland) {
   setupBirthdays(ctx());
 
   setupTask(ctx);
+  setupShares(ctx);
 
   $('nudge-btn').addEventListener('click', async () => {
     $('nudge-error').textContent = '';
@@ -224,6 +226,7 @@ export function renderResident(next) {
   renderMe();
   renderTask();
   renderPresents();
+  refreshShares();
   renderMood();
   renderMyLetters(state.myLetters);
   renderMyLink(state.myLink);

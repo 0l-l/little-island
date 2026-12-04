@@ -13,6 +13,7 @@ import { renderBirthdays, renderBirthdayBanner, setupBirthdays, birthdayBadge } 
 import { openLook } from './look.js';
 import { setupPresents, renderPresents, openVisit } from './presents.js';
 import { setupTask, renderTask } from './task.js';
+import { setupShares, openShares, refreshShares } from './shares.js';
 import { setupGuestbookBoard, renderGuestbookBoard, openYearbook, setupGuestbook, BOARD_SPOT } from './guestbook.js';
 
 let islandId;
@@ -121,7 +122,7 @@ function renderMe() {
 }
 // Today's question: answer it yourself; everyone's answers are one tap away.
 function openToday() {
-  if (!state.me) { openPanel('shares', t('shares.title')); renderShares(); return; }
+  if (!state.me) { openShares().catch(() => {}); return; }
   openPanel('task', t('task.title'));
 }
 
@@ -162,35 +163,6 @@ async function openMail() {
 }
 
 // ---------- Today's shares ----------
-async function renderShares() {
-  const { answers, today } = await api(`/api/islands/${islandId}/answers`, { islandId });
-  const list = $('share-list');
-  list.replaceChildren();
-  $('share-summary').textContent = t('shares.summary', {
-    n: state.answersToday, total: state.friendCount, coins: state.rules.taskReward,
-  });
-  if (!answers.length) list.append(el('li', 'muted', t('shares.empty')));
-  let lastDay = null;
-  for (const a of answers) {
-    if (a.day !== lastDay) {
-      lastDay = a.day;
-      list.append(el('li', 'day-head', a.day === today ? t('today') : fmtDay(a.day)));
-    }
-    const li = el('li', 'share');
-    const pic = el('div', 'mini');
-    pic.innerHTML = avatarSvg(a.avatar, null);
-    const info = el('div', 'grow');
-    info.append(
-      el('strong', '', a.nickname),
-      el('p', 'share-q', a.prompt ? a.prompt[t.lang()] : ''),
-      el('p', 'letter-body', a.body),
-      el('span', 'muted small', fmtTime(a.at)),
-    );
-    li.append(pic, info);
-    list.append(li);
-  }
-}
-
 // ---------- Build ----------
 function renderBuild() {
   const { buildingKinds, buildings, coins, rules, level, friendCount } = state;
@@ -393,8 +365,7 @@ export function setupOwner(id, reloadIsland) {
   setupTask(ctx);
   setupPresents(ctx, openToday);
   $('me-edit-look').addEventListener('click', openLook);
-  $('task-shares').hidden = false;
-  $('task-shares').addEventListener('click', () => { openPanel('shares', t('shares.title')); renderShares(); });
+  setupShares(ctx);
   setupBirthdays(ctx());
 
   setupRename();
@@ -457,7 +428,7 @@ export function renderOwner(next) {
 
 export function pollOwner() {
   if (panelIsOpen('residents')) renderInvites().catch(() => {});
-  if (panelIsOpen('shares')) renderShares().catch(() => {});
+  refreshShares();
 }
 
 export const ownerLabels = {

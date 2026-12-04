@@ -9,7 +9,7 @@ import {
 } from './rules.js';
 import { normalizeAvatar } from '../public/js/avatar-options.js';
 
-const SCHEMA_VERSION = 13;
+const SCHEMA_VERSION = 14;
 
 // The v2 schema. New databases start here and then run every migration below,
 // so there is exactly one path to the current schema.
@@ -196,6 +196,19 @@ const MIGRATIONS = {
     UPDATE residents SET wallet = 10
       WHERE id IN (SELECT resident_id FROM task_answers WHERE created_at >= datetime('now', '-1 day'));
   `,
+  // v14: everyone can read the daily answers on the notice board and comment on them.
+  // author_id is the commenter's avatar; NULL = the owner before they made one.
+  14: `
+    CREATE TABLE answer_comments (
+      id         TEXT PRIMARY KEY,
+      island_id  TEXT NOT NULL REFERENCES islands(id) ON DELETE CASCADE,
+      answer_id  INTEGER NOT NULL REFERENCES task_answers(id) ON DELETE CASCADE,
+      author_id  TEXT REFERENCES residents(id) ON DELETE CASCADE,
+      body       TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', 'subsec'))
+    );
+    CREATE INDEX idx_answer_comments ON answer_comments(answer_id, created_at);
+  `,
 };
 
 // worn is stored as JSON { slot: item }; drop anything unknown.
@@ -354,6 +367,22 @@ export function openDb(path) {
       FROM task_answers a JOIN residents r ON r.id = a.resident_id
       WHERE a.island_id = ? ORDER BY a.id DESC LIMIT 60`),
     answersOnDay: db.prepare('SELECT COUNT(*) AS n FROM task_answers WHERE island_id = ? AND day = ?'),
+    dayAnswers: db.prepare(`
+      SELECT a.id, a.prompt_id, a.body, a.created_at, r.id AS resident_id, r.nickname, r.avatar, r.worn
+      FROM task_answers a JOIN residents r ON r.id = a.resident_id
+      WHERE a.island_id = ? AND a.day = ? ORDER BY a.created_at, a.id`),
+    answerDays: db.prepare(`
+      SELECT day, COUNT(*) AS n FROM task_answers WHERE island_id = ?
+      GROUP BY day ORDER BY day DESC LIMIT 400`),
+    dayAnswerComments: db.prepare(`
+      SELECT c.id, c.answer_id, c.author_id, c.body, c.created_at, r.nickname, r.avatar
+      FROM answer_comments c JOIN task_answers a ON a.id = c.answer_id
+      LEFT JOIN residents r ON r.id = c.author_id
+      WHERE a.island_id = ? AND a.day = ? ORDER BY c.created_at`),
+    answerById: db.prepare('SELECT * FROM task_answers WHERE id = ?'),
+    addAnswerComment: db.prepare('INSERT INTO answer_comments (id, island_id, answer_id, author_id, body) VALUES (?, ?, ?, ?, ?)'),
+    getAnswerComment: db.prepare('SELECT * FROM answer_comments WHERE id = ?'),
+    deleteAnswerComment: db.prepare('DELETE FROM answer_comments WHERE id = ?'),
 
     insertNotice: db.prepare('INSERT INTO notices (island_id, body) VALUES (?, ?)'),
     listNotices: db.prepare('SELECT id, body, created_at FROM notices WHERE island_id = ? ORDER BY id DESC LIMIT 10'),
@@ -696,6 +725,18 @@ export function openDb(path) {
     unseenPresents: (residentId) => q.unseenPresents.all(residentId),
     markPresentsSeen: (residentId) => q.markPresentsSeen.run(residentId),
     answersToday: (island) => q.answersOnDay.get(island.id, today(island)).n,
+    // The notice board's daily shares: one day's answers with their comments.
+    dayAnswers: (islandId, day) => q.dayAnswers.all(islandId, day).map((a) => ({
+      ...a, avatar: normalizeAvatar(JSON.parse(a.avatar)), worn: parseWorn(a.worn),
+    })),
+    answerDays: (islandId) => q.answerDays.all(islandId),
+    dayAnswerComments: (islandId, day) => q.dayAnswerComments.all(islandId, day).map((c) => ({
+      ...c, avatar: c.avatar ? normalizeAvatar(JSON.parse(c.avatar)) : null,
+    })),
+    answerById: (id) => q.answerById.get(id),
+    addAnswerComment: (id, islandId, answerId, authorId, body) => q.addAnswerComment.run(id, islandId, answerId, authorId, body),
+    getAnswerComment: (id) => q.getAnswerComment.get(id),
+    deleteAnswerComment: (id) => q.deleteAnswerComment.run(id),
 
     close: () => db.close(),
   };
