@@ -9,7 +9,7 @@ import {
 } from './rules.js';
 import { normalizeAvatar } from '../public/js/avatar-options.js';
 
-const SCHEMA_VERSION = 14;
+const SCHEMA_VERSION = 15;
 
 // The v2 schema. New databases start here and then run every migration below,
 // so there is exactly one path to the current schema.
@@ -209,6 +209,16 @@ const MIGRATIONS = {
     );
     CREATE INDEX idx_answer_comments ON answer_comments(answer_id, created_at);
   `,
+  // v15: the owner can ask everyone their own question for a day.
+  15: `
+    CREATE TABLE day_questions (
+      island_id  TEXT NOT NULL REFERENCES islands(id) ON DELETE CASCADE,
+      day        TEXT NOT NULL,
+      body       TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', 'subsec')),
+      PRIMARY KEY (island_id, day)
+    );
+  `,
 };
 
 // worn is stored as JSON { slot: item }; drop anything unknown.
@@ -380,6 +390,16 @@ export function openDb(path) {
       LEFT JOIN residents r ON r.id = c.author_id
       WHERE a.island_id = ? AND a.day = ? ORDER BY c.created_at`),
     answerById: db.prepare('SELECT * FROM task_answers WHERE id = ?'),
+    dayQuestion: db.prepare('SELECT body FROM day_questions WHERE island_id = ? AND day = ?'),
+    setDayQuestion: db.prepare(`
+      INSERT INTO day_questions (island_id, day, body) VALUES (?, ?, ?)
+      ON CONFLICT (island_id, day) DO UPDATE SET body = excluded.body, created_at = datetime('now', 'subsec')`),
+    // Undo what today's answers paid, so answering the new question pays again (never below 0).
+    refundDayWallets: db.prepare(`
+      UPDATE residents SET wallet = MAX(wallet - ?, 0)
+      WHERE id IN (SELECT resident_id FROM task_answers WHERE island_id = ? AND day = ?)`),
+    refundDayCoins: db.prepare('UPDATE islands SET coins = MAX(coins - ?, 0) WHERE id = ?'),
+    deleteDayAnswers: db.prepare('DELETE FROM task_answers WHERE island_id = ? AND day = ?'),
     addAnswerComment: db.prepare('INSERT INTO answer_comments (id, island_id, answer_id, author_id, body) VALUES (?, ?, ?, ?, ?)'),
     getAnswerComment: db.prepare('SELECT * FROM answer_comments WHERE id = ?'),
     deleteAnswerComment: db.prepare('DELETE FROM answer_comments WHERE id = ?'),
@@ -734,6 +754,20 @@ export function openDb(path) {
       ...c, avatar: c.avatar ? normalizeAvatar(JSON.parse(c.avatar)) : null,
     })),
     answerById: (id) => q.answerById.get(id),
+    dayQuestion: (islandId, day) => q.dayQuestion.get(islandId, day)?.body ?? null,
+    // The owner asks a new question for today: today's answers (and their
+    // comments) are cleared and their coins taken back, so everyone starts over.
+    askToday(island, body) {
+      return tx(() => {
+        const day = today(island);
+        const n = q.answersOnDay.get(island.id, day).n;
+        q.refundDayWallets.run(RULES.taskGiftCoins, island.id, day);
+        q.refundDayCoins.run(RULES.taskReward * n, island.id);
+        q.deleteDayAnswers.run(island.id, day);    // comments go with them (ON DELETE CASCADE)
+        q.setDayQuestion.run(island.id, day, body);
+        return { cleared: n };
+      });
+    },
     addAnswerComment: (id, islandId, answerId, authorId, body) => q.addAnswerComment.run(id, islandId, answerId, authorId, body),
     getAnswerComment: (id) => q.getAnswerComment.get(id),
     deleteAnswerComment: (id) => q.deleteAnswerComment.run(id),

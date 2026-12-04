@@ -46,6 +46,8 @@ Mood decay and energy regeneration need no timers: the database stores *(value, 
 
 Daily questions are in `server/tasks.js`: 40 small, random, friendship-flavored prompts (first impressions, nicknames, inside jokes, “guess the owner’s café order”…), each in English and Chinese. Retired prompts stay in an archive so old answers still show their question. **Everyone on an island gets the same question each day**, picked from `hash(islandId + day)`, so it is a shared topic. (Before v14 each person had their own question; those old answers keep theirs.)
 
+**The owner can ask their own question for today** (Today panel → “Ask a different question today”, tap twice to confirm). Everyone gets it instead, and today’s answers and their comments are cleared. The coins those answers paid are taken back (resident wallet −10, island −20 each, never below 0), so answering the new question pays again. Stored in `day_questions`; answers point to it as prompt id `custom:<day>`.
+
 ### Daily shares on the notice board
 
 Answers are no longer just for the owner: everyone on the island reads them on the **notice board**. Its label on the map shows how many answered today (“Notice board · 3 today”). Tapping it shows today’s topic and a **Read everyone’s answers** button (the Today panel has the same button, so it works before the board is built). The shares panel has a small month **calendar** (days with answers have a dot; future days are off), the day’s **topic**, and every **answer** with a comment thread under it. Anyone on the island can comment; you can delete your own comment, and the owner can delete any. Code: `public/js/shares.js`.
@@ -176,6 +178,7 @@ JSON in and out. Calls that need an identity send `Authorization: Bearer <token>
 | POST | `/api/islands/:id/residents/:rid/gift` | owner | `{ item: card\|flowers\|cake }` | `201 { mood, gain, coins }` |
 | POST | `/api/islands/:id/task` | member with avatar | `{ body }` | `201`; already answered `409` |
 | GET | `/api/islands/:id/answers?day=YYYY-MM-DD` | member | – | `{ today, day, prompts, answers: [{ id, prompt, body, at, resident{id,nickname,avatar,worn}, mine, comments[{ id, body, at, author, canDelete }] }], days: [{ day, n }], answeredToday }`; day defaults to today |
+| POST | `/api/islands/:id/question` | owner | `{ body }` (≤120) | `{ cleared }`; empty `400` |
 | POST | `/api/islands/:id/answers/:answerId/comments` | member | `{ body }` | `201 { id }`; empty `400`; other island `403`/`404` |
 | DELETE | `/api/islands/:id/answers/comments/:cid` | author or owner | – | `{ ok }`; someone else’s `403` |
 | POST | `/api/islands/:id/buildings` | owner | `{ kind, x, y }` | `201 { building, coins }` |
@@ -206,7 +209,7 @@ Errors: `{ error: "<message in the request language>", code: "<key>" }`.
 
 ## Data model
 
-SQLite schema version is in `PRAGMA user_version` (now **14**). New databases start from the v2 schema and run every migration, so there is one path to the current schema; existing data is kept (`server/db.js`).
+SQLite schema version is in `PRAGMA user_version` (now **15**). New databases start from the v2 schema and run every migration, so there is one path to the current schema; existing data is kept (`server/db.js`).
 
 ```sql
 islands (id PK, name, owner_token_hash, created_at,
@@ -229,6 +232,7 @@ treats (id, island_id, resident_id, kind drink|gift, item, mood_gain, day, creat
 garden_waterings (island_id, resident_id, day; PK resident_id+day)
 presents (id PK, island_id, to_id → residents, from_id → residents, item, created_at, seen_at)  -- v13
 answer_comments (id PK, island_id, answer_id → task_answers, author_id → residents (NULL = owner without avatar), body, created_at)  -- v14
+day_questions (island_id, day, body, created_at; PK island_id+day)  -- v15, the owner's own question for a day
 -- v13 also adds residents.wallet (coins) and residents.worn (JSON { slot: item })
 ```
 

@@ -248,6 +248,15 @@
           </div>
           <p class="note" id="task-wallet-note"></p>
           <button class="btn secondary" id="task-shares" type="button" data-i18n="shares.open"></button>
+          <!-- Owner only: ask everyone a different question today -->
+          <form id="ask-form" class="stack" hidden>
+            <h3 data-i18n="ask.title"></h3>
+            <p class="muted small" data-i18n="ask.about"></p>
+            <label for="ask-text" class="sr-only" data-i18n="ask.title"></label>
+            <input id="ask-text" type="text">
+            <div id="ask-confirm"></div>
+            <p class="status-msg" id="ask-msg" role="status"></p>
+          </form>
         </section>
 
         <section data-panel="visit">

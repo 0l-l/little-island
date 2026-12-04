@@ -34,6 +34,7 @@ export const RULES = {
   letterMaxLength: 200,
   taskMaxLength: 200,
   noticeMaxLength: 140,
+  questionMaxLength: 120,   // the owner's own daily question
 
   // Guestbook
   messageMaxLength: 1000,     // message to the owner (long ones scroll inside their card)

@@ -122,7 +122,6 @@ function renderMe() {
 }
 // Today's question: answer it yourself; everyone's answers are one tap away.
 function openToday() {
-  if (!state.me) { openShares().catch(() => {}); return; }
   openPanel('task', t('task.title'));
 }
 

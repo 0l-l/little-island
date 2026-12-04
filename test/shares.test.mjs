@@ -67,3 +67,42 @@ test('everyone on the island shares one daily topic, reads the answers and comme
   assert.deepEqual(past.answers, []);
   assert.deepEqual(past.prompts, []);
 });
+
+test("the owner can ask a new question today: today's answers are cleared and their coins taken back", async () => {
+  const A = await islandWithInvite(srv.api, 'Ask Island');
+  const ann = await moveIn(A, 'Ann');
+  const amy = await moveIn(A, 'Amy');
+  const view = (who) => srv.api('GET', `/api/islands/${A.id}`, { token: who.token ?? who.owner });
+  const answer = (who, body) => srv.api('POST', `/api/islands/${A.id}/task`, { token: who.token, body: { body } });
+  const ask = (token, body) => srv.api('POST', `/api/islands/${A.id}/question`, { token, body: { body } });
+
+  await answer(ann, 'Old answer');
+  const coinsBefore = (await view(A)).data.coins;
+  const answerId = (await srv.api('GET', `/api/islands/${A.id}/answers`, { token: A.owner })).data.answers[0].id;
+  await srv.api('POST', `/api/islands/${A.id}/answers/${answerId}/comments`, { token: amy.token, body: { body: 'nice' } });
+  assert.equal((await view(ann)).data.wallet, 10);
+
+  // Only the owner, and not with an empty question.
+  assert.equal((await ask(ann.token, 'Mine?')).status, 403);
+  assert.equal((await ask(A.owner, '   ')).status, 400);
+
+  const asked = await ask(A.owner, '岛上你最喜欢谁？');
+  assert.equal(asked.status, 200);
+  assert.equal(asked.data.cleared, 1);
+
+  // Everyone sees the new question; Ann's answer, its comment and its coins are gone.
+  for (const who of [ann, amy]) assert.equal((await view(who)).data.task.prompt.zh, '岛上你最喜欢谁？');
+  const annView = (await view(ann)).data;
+  assert.equal(annView.task.answer, null, 'Ann can answer again');
+  assert.equal(annView.wallet, 0, "the old answer's present money is taken back");
+  assert.equal((await view(A)).data.coins, coinsBefore - 20, "and the island's reward");
+  const board = (await srv.api('GET', `/api/islands/${A.id}/answers`, { token: amy.token })).data;
+  assert.deepEqual(board.answers, []);
+  assert.deepEqual(board.prompts.map((p) => p.zh), ['岛上你最喜欢谁？']);
+
+  // Answering the new question pays again and shows under it.
+  assert.equal((await answer(ann, 'Amy!')).status, 201);
+  assert.equal((await view(ann)).data.wallet, 10);
+  const after = (await srv.api('GET', `/api/islands/${A.id}/answers`, { token: ann.token })).data;
+  assert.equal(after.answers[0].prompt.zh, '岛上你最喜欢谁？');
+});

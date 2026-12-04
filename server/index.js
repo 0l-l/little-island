@@ -9,7 +9,21 @@ import {
   RULES, CARE_KINDS, BUILDINGS, CAFE, GIFTS, GARDEN, WEARABLES, WEAR_SLOTS,
   sqlTimeMs, validTimeZone, validBirthday, dayEndsAt, daysUntilBirthday, nearBirthday,
 } from './rules.js';
-import { promptFor, promptById } from './tasks.js';
+import { promptFor as basePrompt, promptById as basePromptById } from './tasks.js';
+
+// The day's question: the owner's own question if they asked one, else the island's pick.
+function promptFor(island, day) {
+  const custom = db.dayQuestion(island.id, day);
+  return custom ? { id: `custom:${day}`, en: custom, zh: custom } : basePrompt(island.id, day);
+}
+function promptById(island, id) {
+  if (id?.startsWith('custom:')) {
+    const day = id.slice(7);
+    const body = db.dayQuestion(island.id, day);
+    return body ? { id, en: body, zh: body } : null;
+  }
+  return basePromptById(id);
+}
 import { message, langOf } from './messages.js';
 import { normalizeAvatar } from '../public/js/avatar-options.js';
 
@@ -183,7 +197,7 @@ const CATALOG = {
     letterMaxLength: RULES.letterMaxLength, taskMaxLength: RULES.taskMaxLength,
     noticeMaxLength: RULES.noticeMaxLength, birthdayRemindDays: RULES.birthdayRemindDays,
     messageMaxLength: RULES.messageMaxLength, replyMaxLength: RULES.replyMaxLength,
-    commentMaxLength: RULES.commentMaxLength,
+    commentMaxLength: RULES.commentMaxLength, questionMaxLength: RULES.questionMaxLength,
     taskGiftCoins: RULES.taskGiftCoins, presentPrice: RULES.presentPrice,
   },
 };
@@ -217,7 +231,7 @@ function islandView(island, who) {
     const answer = db.answerFor(rid, today);
     return {
       task: {
-        prompt: answer ? promptById(answer.prompt_id) ?? promptFor(island.id, today) : promptFor(island.id, today),
+        prompt: answer ? promptById(island, answer.prompt_id) ?? promptFor(island, today) : promptFor(island, today),
         answer: answer ? { body: answer.body, at: iso(answer.created_at) } : null,
       },
       wallet: db.wallet(rid),
@@ -472,7 +486,7 @@ const routes = [
     const rid = myResidentId(req, island);
     const text = cleanLong((await readJson(req)).body, RULES.taskMaxLength);
     if (!text) throw new HttpError(400, 'taskEmpty');
-    const prompt = promptFor(island.id, db.today(island));   // one question for the whole island
+    const prompt = promptFor(island, db.today(island));   // one question for the whole island
     check(db.answerTask(island, rid, prompt.id, text));
     sendJson(res, 201, { ok: true });
   }],
@@ -518,7 +532,7 @@ const routes = [
     const comments = db.dayAnswerComments(island.id, day);
     const answers = db.dayAnswers(island.id, day).map((a) => ({
       id: a.id,
-      prompt: promptById(a.prompt_id),
+      prompt: promptById(island, a.prompt_id),
       body: a.body,
       at: iso(a.created_at),
       resident: { id: a.resident_id, nickname: a.nickname, avatar: a.avatar, worn: a.worn },
@@ -535,7 +549,7 @@ const routes = [
     }));
     // The day's topic: today's island question, or the questions people answered that day.
     const prompts = [];
-    if (day === today) prompts.push(promptFor(island.id, today));
+    if (day === today) prompts.push(promptFor(island, today));
     for (const a of answers) if (a.prompt && !prompts.some((p) => p.id === a.prompt.id)) prompts.push(a.prompt);
     sendJson(res, 200, {
       today, day, prompts, answers,
@@ -543,6 +557,15 @@ const routes = [
       answeredToday: mine ? !!db.answerFor(mine, today) : false,
     });
   }],
+  // The owner asks everyone a new question for today; today's answers are cleared.
+  ['POST', /^\/api\/islands\/([\w-]+)\/question$/, async (req, res, id) => {
+    const island = loadIsland(id);
+    requireOwner(req, island);
+    const body = cleanText((await readJson(req)).body, RULES.questionMaxLength);
+    if (!body) throw new HttpError(400, 'questionRequired');
+    sendJson(res, 200, db.askToday(island, body));
+  }],
+
   // Comment under someone's answer (anyone on the island).
   ['POST', /^\/api\/islands\/([\w-]+)\/answers\/(\d+)\/comments$/, async (req, res, id, aid) => {
     const island = loadIsland(id);

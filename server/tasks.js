@@ -1,6 +1,7 @@
-// Daily questions for residents: small, random, friendship-flavored.
-// Each resident gets one per island day, picked deterministically from
-// (resident id + day) so it stays the same all day.
+// Daily questions: small, random, friendship-flavored.
+// Everyone on an island gets the same one per island day, picked from
+// (island id + day) so it stays the same all day. The owner can replace
+// today's question with their own (stored in day_questions, id "custom:<day>").
 // Add or edit freely; keep ids stable once answers exist.
 export const PROMPTS = [
   { id: 'first_impression', en: 'What was your first impression of the island owner?', zh: '你对岛主的第一印象是什么？' },
